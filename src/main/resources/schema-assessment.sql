@@ -1,0 +1,8 @@
+CREATE TABLE IF NOT EXISTS assessments (
+ id UUID PRIMARY KEY, course_id UUID NOT NULL, question TEXT NOT NULL,
+ options TEXT NOT NULL, correct_index INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS results (
+ id UUID PRIMARY KEY, user_id UUID NOT NULL, assessment_id UUID NOT NULL,
+ request_id UUID UNIQUE NOT NULL, score INTEGER NOT NULL
+);

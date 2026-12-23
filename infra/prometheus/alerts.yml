@@ -1,0 +1,10 @@
+groups:
+  - name: learning
+    rules:
+      - alert: LearningServiceDown
+        expr: up{job="learning"} == 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Learning service unavailable"
