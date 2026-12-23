@@ -1,0 +1,7 @@
+TC01 PASS - Chua ghi danh
+TC02 PASS - Ghi danh lap
+TC03 PASS - Khong trung tien do
+TC04 PASS - Khong cham trung
+TC05 PASS - Dap an ngoai pham vi
+TC06 PASS - Huy ghi danh
+All business cases passed.

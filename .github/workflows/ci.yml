@@ -19,6 +19,7 @@ jobs:
       - run: docker build -t online-learning:local .
       - run: docker compose up -d --no-build --wait
       - run: python3 scripts/smoke.py
+      - run: python3 scripts/business_cases.py
       - run: docker compose down
         if: always()
       - uses: actions/upload-artifact@v4

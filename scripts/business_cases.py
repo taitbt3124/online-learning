@@ -1,0 +1,127 @@
+import json
+import uuid
+import urllib.request
+import urllib.error
+
+BASE = "http://localhost:8088/api"
+
+COURSE = "00000000-0000-0000-0000-000000000003"
+LESSON = "00000000-0000-0000-0000-000000000004"
+ASSESSMENT = "00000000-0000-0000-0000-000000000005"
+
+
+def call(path, data=None, method=None, expected=200):
+    payload = None
+
+    if data is not None:
+        payload = json.dumps(data).encode("utf-8")
+
+    request = urllib.request.Request(
+        BASE + path,
+        data=payload,
+        headers={"Content-Type": "application/json"},
+        method=method
+    )
+
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            status = response.status
+            body = response.read().decode("utf-8")
+    except urllib.error.HTTPError as error:
+        status = error.code
+        body = error.read().decode("utf-8")
+
+    assert status == expected, (
+        f"{path}: expected {expected}, got {status}: {body}"
+    )
+
+    if status == 200 and body:
+        return json.loads(body)
+
+    return None
+
+
+student = call("/user", {
+    "name": "Học viên kiểm thử " + str(uuid.uuid4())[:8],
+    "role": "STUDENT"
+})
+
+student_id = student["id"]
+
+enrollment = {
+    "userId": student_id,
+    "courseId": COURSE
+}
+
+progress = {
+    "userId": student_id,
+    "courseId": COURSE,
+    "lessonId": LESSON
+}
+
+call("/progress", progress, expected=400)
+print("TC01 PASS - Chua ghi danh")
+
+first = call("/enrollment", enrollment)
+second = call("/enrollment", enrollment)
+
+assert first["active"] is True
+assert second["active"] is True
+print("TC02 PASS - Ghi danh lap")
+
+call("/progress", progress)
+call("/progress", progress)
+
+records = call("/progress/" + student_id)
+
+matching = [
+    item for item in records
+    if item["lessonId"] == LESSON
+]
+
+assert len(matching) == 1
+print("TC03 PASS - Khong trung tien do")
+
+submission = {
+    "userId": student_id,
+    "answer": 0,
+    "requestId": str(uuid.uuid4())
+}
+
+result1 = call(
+    "/assessment/" + ASSESSMENT + "/submit",
+    submission
+)
+
+result2 = call(
+    "/assessment/" + ASSESSMENT + "/submit",
+    submission
+)
+
+assert result1["score"] == 100
+assert result1["id"] == result2["id"]
+print("TC04 PASS - Khong cham trung")
+
+invalid = {
+    "userId": student_id,
+    "answer": 99,
+    "requestId": str(uuid.uuid4())
+}
+
+call(
+    "/assessment/" + ASSESSMENT + "/submit",
+    invalid,
+    expected=400
+)
+
+print("TC05 PASS - Dap an ngoai pham vi")
+
+call(
+    "/enrollment/" + student_id + "/" + COURSE,
+    method="DELETE"
+)
+
+call("/progress", progress, expected=400)
+print("TC06 PASS - Huy ghi danh")
+
+print("All business cases passed.")

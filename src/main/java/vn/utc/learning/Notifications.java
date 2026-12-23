@@ -20,7 +20,7 @@ class Notifications {
         if(parts.length!=4) throw new IllegalArgumentException("Sự kiện không hợp lệ");
         try {
             MDC.put("correlationId",parts[2]);
-            LOG.info("Receiving learning event {}",parts[0]);
+            LOG.info("Learning event received {}",parts[0]);
             db.update("INSERT INTO notifications(event_id,user_id,message) VALUES (?,?,?) ON CONFLICT DO NOTHING",UUID.fromString(parts[0]),UUID.fromString(parts[1]),parts[3]);
         } finally { MDC.remove("correlationId"); }
     }

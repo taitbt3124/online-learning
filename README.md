@@ -2,6 +2,10 @@
 
 Dự án mô phỏng khóa học, bài học, ghi danh, tiến độ và chấm câu hỏi. Sáu dịch vụ Spring Boot chạy bằng Docker Compose, sử dụng PostgreSQL và RabbitMQ. Giao diện demo có dữ liệu mẫu sẵn.
 
+## IntelliJ IDEA
+
+Xem [hướng dẫn IntelliJ và danh sách hoàn thiện](docs/intellij-guide.md). Dự án có các cấu hình Run trong thư mục .run.
+
 ## Chạy trên máy
 
 Cần Docker Engine và Docker Compose. Trong thư mục dự án chạy

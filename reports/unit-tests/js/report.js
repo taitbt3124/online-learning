@@ -134,7 +134,6 @@
     function getTabContainers() {
         const tabContainers = Array.from(document.getElementsByClassName("tab-container"));
 
-        // Used by existing TabbedPageRenderer users, which have not adjusted to use TabsRenderer yet.
         const legacyContainer = document.getElementById("tabs");
         if (legacyContainer) {
             tabContainers.push(legacyContainer);
@@ -209,7 +208,6 @@
         return elements;
     }
 
-    // Entry point.
 
     window.onload = function() {
         initTabs();
