@@ -1,0 +1,75 @@
+server:
+  port: 8080
+  shutdown: graceful
+app:
+  role: enrollment
+  security:
+    issuer: ${JWT_ISSUER:online-learning}
+    jwks-url: ${USER_URL:http://user:8080}/.well-known/jwks.json
+  course-url: ${COURSE_URL:http://course:8080}
+  outbox:
+    enabled: true
+  messaging:
+    queue: enrollment.events
+    bindings: course.published,course.completed
+spring:
+  application:
+    name: enrollment-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://postgres:5432/enrollmentdb}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:schema-messaging.sql,classpath:schema-${app.role}.sql
+  rabbitmq:
+    host: ${RABBIT_HOST:rabbit}
+    username: ${RABBIT_USER:learning}
+    password: ${RABBIT_PASSWORD}
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
+    listener:
+      simple:
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-retries: 2
+          initial-interval: 1s
+          multiplier: 2
+  jackson:
+    # Keep the lenient reading rules of Jackson 2, for example a missing number is 0.
+    use-jackson2-defaults: true
+    deserialization:
+      fail-on-unknown-properties: false
+management:
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+logging:
+  # The file is JSON for Fluent Bit (one line per event, stack traces included); the console stays readable.
+  structured:
+    format:
+      file: ecs
+  file:
+    name: ${LOG_DIR:/var/log/learning}/${app.role}.log
+  logback:
+    rollingpolicy:
+      max-file-size: 20MB
+      max-history: 3
+      total-size-cap: 100MB
+  pattern:
+    console: '%d{yyyy-MM-dd''T''HH:mm:ss.SSSXXX} level=%p service=${app.role} correlation=%X{correlationId:-none} %logger{32} - %msg%n'

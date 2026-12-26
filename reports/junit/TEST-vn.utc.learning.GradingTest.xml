@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="vn.utc.learning.GradingTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-23T11:33:06.651Z" hostname="buildkitsandbox" time="0.025">
-  <properties/>
-  <testcase name="gradesCorrectAndIncorrectAnswers()" classname="vn.utc.learning.GradingTest" time="0.013"/>
-  <testcase name="rejectsOutOfRangeAnswers()" classname="vn.utc.learning.GradingTest" time="0.01"/>
-  <system-out><![CDATA[]]></system-out>
-  <system-err><![CDATA[]]></system-err>
-</testsuite>

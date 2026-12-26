@@ -1,0 +1,11 @@
+CREATE TABLE IF NOT EXISTS enrollments (
+ user_id UUID NOT NULL, course_id UUID NOT NULL, active BOOLEAN NOT NULL DEFAULT TRUE,
+ PRIMARY KEY(user_id, course_id)
+);
+ALTER TABLE enrollments ADD COLUMN IF NOT EXISTS completed BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE enrollments ADD COLUMN IF NOT EXISTS id UUID NOT NULL DEFAULT gen_random_uuid();
+ALTER TABLE enrollments ADD COLUMN IF NOT EXISTS version BIGINT NOT NULL DEFAULT 0;
+CREATE UNIQUE INDEX IF NOT EXISTS enrollments_id_idx ON enrollments(id);
+CREATE TABLE IF NOT EXISTS published_courses (
+ course_id UUID PRIMARY KEY, instructor_id UUID NOT NULL
+);

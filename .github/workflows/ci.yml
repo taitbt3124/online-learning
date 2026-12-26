@@ -1,29 +1,130 @@
-name: Build and test
+name: CI
 on:
+  pull_request:
   push:
     branches: [main]
-  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  # A newer push replaces a running PR check; runs on main always finish because CD uses their images.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   build:
+    name: Build, unit and integration tests, Checkstyle
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '21'
+        with: { distribution: temurin, java-version: '21' }
       - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.13'
-      - run: gradle build
-      - run: docker build -t online-learning:local .
-      - run: docker compose up -d --no-build --wait
-      - run: python3 scripts/smoke.py
-      - run: python3 scripts/business_cases.py
-      - run: docker compose down
+      - name: Build, unit tests, Checkstyle
+        run: ./gradlew build jacocoTestReport --continue
+      - name: Integration tests (Testcontainers)
+        run: ./gradlew integrationTest --continue
+      - name: Coverage summary
         if: always()
+        run: python3 scripts/coverage.py >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: test-report
-          path: build/reports/tests/
+          name: test-reports
+          path: |
+            */*/build/reports/
+            */*/build/test-results/
+
+  config:
+    name: Scripts and configuration
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: shellcheck scripts/*.sh infra/*.sh infra/*/*.sh
+      - run: python3 -m py_compile scripts/*.py
+      - run: node --check web/app.js
+      - run: bash scripts/init-env.sh && docker compose --profile logs config --quiet
+      - run: >
+          docker run --rm -v "$PWD/infra/prometheus:/etc/prometheus:ro" --entrypoint promtool
+          prom/prometheus:v2.54.1 check config /etc/prometheus/prometheus.yml
+      - run: docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint:1.7.7
+
+  image:
+    name: Image ${{ matrix.service }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      # Six cold builds at once hit the request limit of Maven Central.
+      max-parallel: 3
+      matrix:
+        service: [user, course, enrollment, progress, assessment, notification]
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}-${{ matrix.service }}:${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: ${{ env.IMAGE }}
+          build-args: |
+            SERVICE=${{ matrix.service }}
+          labels: |
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,scope=${{ matrix.service }},mode=max
+      - name: Trivy report (HIGH and CRITICAL)
+        run: |
+          mkdir -p trivy
+          trivy() { docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$HOME/.cache/trivy:/root/.cache/" -v "$PWD:/w" -w /w aquasec/trivy:0.58.1 "$@"; }
+          trivy image --scanners vuln --severity HIGH,CRITICAL --format table --output trivy/${{ matrix.service }}.txt "$IMAGE"
+          cat trivy/${{ matrix.service }}.txt
+          # The build fails only for CRITICAL findings that have a fix.
+          trivy image --scanners vuln --severity CRITICAL --ignore-unfixed --exit-code 1 --quiet "$IMAGE"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'trivy-${{ matrix.service }}', path: trivy/ }
+      - name: Save the scanned image for the e2e job and CD
+        run: docker save "$IMAGE" | gzip -1 > image-${{ matrix.service }}.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: image-${{ matrix.service }}
+          path: image-${{ matrix.service }}.tar.gz
+          compression-level: 0
+          retention-days: 3
+
+  e2e:
+    name: End-to-end tests on Compose
+    needs: image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      IMAGE_PREFIX: ghcr.io/${{ github.repository }}
+      IMAGE_TAG: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'image-*', path: images, merge-multiple: true }
+      - run: for file in images/*.tar.gz; do gunzip -c "$file" | docker load; done
+      - run: bash scripts/init-env.sh
+      - run: docker compose up -d --no-build --wait --wait-timeout 300
+      - run: bash scripts/verify.sh
+      - run: bash scripts/dlq_demo.sh | tee build/e2e/dlq_demo.txt
+      - name: Collect logs
+        if: always()
+        run: mkdir -p build/e2e && docker compose ps -a > build/e2e/containers.txt && docker compose logs --no-color > build/e2e/compose.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: e2e-report, path: build/e2e/ }
+
+  # Single required status check for branch protection.
+  ci-passed:
+    name: CI passed
+    if: always()
+    needs: [build, config, image, e2e]
+    runs-on: ubuntu-latest
+    steps:
+      - run: '[[ "${{ contains(needs.*.result, ''failure'') || contains(needs.*.result, ''cancelled'') || contains(needs.*.result, ''skipped'') }}" == false ]]'

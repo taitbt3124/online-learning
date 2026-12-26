@@ -1,59 +1,71 @@
 # Nền tảng học trực tuyến
 
-Dự án mô phỏng khóa học, bài học, ghi danh, tiến độ và chấm câu hỏi. Sáu dịch vụ Spring Boot chạy bằng Docker Compose, sử dụng PostgreSQL và RabbitMQ. Giao diện demo có dữ liệu mẫu sẵn.
+[![CI](https://github.com/taitbt3124/online-learning/actions/workflows/ci.yml/badge.svg)](https://github.com/taitbt3124/online-learning/actions/workflows/ci.yml)
 
-## IntelliJ IDEA
+Sáu microservice quản lý khóa học, ghi danh, tiến độ, bài kiểm tra và thông báo, kèm quy trình DevOps đầy đủ: CI/CD bằng GitHub Actions, image trên GHCR, triển khai và rollback qua SSH, giám sát bằng Prometheus và Grafana, log tập trung bằng Fluent Bit, Elasticsearch và Kibana.
 
-Xem [hướng dẫn IntelliJ và danh sách hoàn thiện](docs/intellij-guide.md). Dự án có các cấu hình Run trong thư mục .run.
+Công nghệ: Java 21, Spring Boot 4.1, Gradle, PostgreSQL 16, RabbitMQ 3.13, Nginx, Docker Compose.
 
 ## Chạy trên máy
 
-Cần Docker Engine và Docker Compose. Trong thư mục dự án chạy
+Cần Docker Engine có Compose, Python 3 và khoảng 4 GB RAM trống (6 GB nếu bật log tập trung).
 
 ```bash
-cp .env.example .env
+bash scripts/init-env.sh                  # tạo .env với mật khẩu ngẫu nhiên
 docker compose up -d --build --wait
+bash scripts/verify.sh                    # smoke, nghiệp vụ, luồng đầy đủ, phân quyền
 ```
 
-Mở http://localhost:8088 để thao tác. Chọn ghi danh trước, sau đó hoàn thành bài học và trả lời câu hỏi. Xem tiến độ và thông báo bằng nút trên trang. Mở http://localhost:3000 để xem dashboard Grafana và http://localhost:9090 để xem Prometheus.
+| Giao diện | Địa chỉ | Đăng nhập |
+|---|---|---|
+| Web | http://127.0.0.1:8088 | `ADMIN_EMAIL` và `ADMIN_PASSWORD` trong `.env`; hoặc `student@demo.local`, `instructor@demo.local` với `DEMO_USERS_PASSWORD` |
+| Grafana | http://127.0.0.1:3000 | `GRAFANA_ADMIN_USER`, `GRAFANA_ADMIN_PASSWORD` |
+| Prometheus | http://127.0.0.1:9090 | |
+| RabbitMQ | http://127.0.0.1:15672 | `RABBIT_USER`, `RABBIT_PASSWORD` |
+| Kibana | http://127.0.0.1:5601 | |
 
-Chạy bộ kiểm tra nghiệp vụ khi hệ thống đã sẵn sàng
+Mọi cổng chỉ bind vào `127.0.0.1`. Muốn xem từ máy khác thì mở SSH tunnel: `ssh -L 8088:127.0.0.1:8088 USER@HOST`.
+
+Bật log tập trung:
 
 ```bash
-python3 scripts/smoke.py
+docker compose --profile logs up -d --wait
+bash scripts/logs-setup.sh                # data view và tìm kiếm lưu sẵn cho Kibana
 ```
 
-Dừng dịch vụ bằng `docker compose down`. Dữ liệu PostgreSQL vẫn nằm trong volume. Các giá trị trong .env.example chỉ dành cho demo cục bộ.
-
-## Log tập trung
-
-Bật thêm Elasticsearch, Fluent Bit và Kibana khi máy có đủ RAM
+## Build và kiểm thử
 
 ```bash
-docker compose --profile logs up -d
+./gradlew build                           # biên dịch, unit test, Checkstyle
+./gradlew integrationTest                 # PostgreSQL và RabbitMQ thật, cần Docker
 ```
 
-Kibana ở http://localhost:5601. Tạo data view `learning*` và tìm trường `service`, `level` hoặc `correlation`. Mỗi HTTP request có mã X-Correlation-ID trong response. Các sự kiện ghi danh và kết quả mang mã này sang dịch vụ thông báo.
+| Lệnh | Việc làm |
+|---|---|
+| `python3 scripts/smoke.py` | Kiểm tra nhanh sau khi triển khai |
+| `python3 scripts/authz_cases.py` | Mọi ô "Không" trong bảng phân quyền |
+| `python3 scripts/load.py 60` | Tạo tải thật cho dashboard |
+| `python3 scripts/trace.py` | Tìm log của một request qua các service |
+| `bash scripts/chaos.sh` | Diễn tập: dừng một service, chờ cảnh báo, khôi phục |
+| `bash scripts/dlq_demo.sh` | Message hỏng đi vào hàng đợi lỗi |
+| `scripts/ui_check.py` | Chạy giao diện web bằng trình duyệt headless, cách gọi ghi đầu file |
 
-## Kiến trúc
+## Cấu trúc
 
-Mỗi dịch vụ có database riêng trên cùng một PostgreSQL instance. Cùng một mã nguồn Java được đóng gói thành một image và chọn vai trò bằng biến SERVICE_ROLE. Gateway chuyển tiếp theo đường dẫn API. Dịch vụ ghi danh và chấm bài gọi HTTP để kiểm tra dữ liệu liên quan. RabbitMQ chuyển sự kiện sang dịch vụ thông báo.
+| Thư mục | Nội dung |
+|---|---|
+| `services/*-service` | Sáu ứng dụng, mỗi ứng dụng một database |
+| `libs/common-web` | Bảo mật, mã lỗi, Correlation ID, gọi HTTP có retry |
+| `libs/common-messaging` | Outbox, consumer, DLQ |
+| `libs/test-support` | Nền chung cho integration test |
+| `infra/` | Nginx, PostgreSQL, Prometheus, Grafana, Fluent Bit, Kibana |
+| `scripts/` | Kiểm thử, triển khai, diễn tập |
+| `web/` | Giao diện |
 
-Xem [sơ đồ và luồng nghiệp vụ](docs/architecture.md), [API](docs/api.md) và [triển khai](docs/deployment.md).
+Dự án dùng monorepo: một Pull Request sửa được cả bên phát lẫn bên nhận event, và CI kiểm tra cả hệ thống cùng lúc.
 
-## CI
+## Tài liệu
 
-Workflow GitHub Actions chạy khi mở PR hoặc push lên main. Workflow build Java, chạy unit test, build image và lưu báo cáo test. Chạy `gradle build` với Gradle 8.13 và Java 21 nếu đã cài trên máy.
-
-## Demo
-
-1. Mở trang web, ghi danh, hoàn thành bài học và trả lời đúng hoặc sai.
-2. Chạy smoke test để kiểm tra ghi danh, tiến độ không trùng và kết quả khi gửi lại cùng mã yêu cầu.
-3. Mở dashboard Online Learning và tạo thêm request để xem thay đổi metrics.
-4. Bật profile logs, tìm mã correlation trong Kibana.
-5. Dừng dịch vụ course bằng `docker compose stop course`, quan sát trạng thái trên Prometheus sau một phút, rồi chạy `docker compose start course`.
-6. Dùng nhánh và PR để trình diễn CI. Thay đổi một kỳ vọng trong unit test để minh họa CI thất bại, sau đó khôi phục trước khi merge.
-
-## Giới hạn
-
-Đây là bản mô phỏng với danh tính mẫu. Hệ thống chưa triển khai xác thực và phân quyền. Sự kiện được gửi sau khi ghi database, chưa có transactional outbox nên có thể mất thông báo nếu broker lỗi đúng thời điểm. Bản demo chưa có kết nối GitHub, GHCR hoặc VPS thực tế. Các bước quét bảo mật và cấu hình quyền cần người phụ trách thực hiện riêng theo yêu cầu môn học.
+- [Kiến trúc](docs/architecture.md), [luồng nghiệp vụ](docs/business-flows.md), [API](docs/api.md), [event](docs/events.md)
+- [Triển khai và rollback](docs/deployment.md), [vận hành và xử lý sự cố](docs/runbook.md), [kịch bản demo](docs/demo.md)
+- [Quyết định kỹ thuật](docs/decisions.md), [minh chứng](docs/evidence/README.md), [quy trình đóng góp](CONTRIBUTING.md)

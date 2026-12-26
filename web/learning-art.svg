@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 290" fill="none">
+<defs>
+ <linearGradient id="cover" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#9FA8FF"/><stop offset="1" stop-color="#6665D8"/></linearGradient>
+ <linearGradient id="cap" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#D6D4FF"/><stop offset="1" stop-color="#9691F3"/></linearGradient>
+ <pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.4" fill="#C1BEFF" opacity=".55"/></pattern>
+</defs>
+<circle cx="280" cy="142" r="116" fill="#7771D8" opacity=".32"/>
+<circle cx="280" cy="142" r="94" stroke="#C1BEFF" stroke-opacity=".3" stroke-width="1.5"/>
+<rect x="30" y="28" width="405" height="233" rx="35" fill="url(#dots)" opacity=".6"/>
+<ellipse cx="250" cy="257" rx="154" ry="19" fill="#34318B" opacity=".35"/>
+<!-- lower book -->
+<path d="M99 193 252 150 393 197 239 246Z" fill="#F4AD72"/>
+<path d="M99 193 239 241 239 258 101 210Q91 204 99 193Z" fill="#EF9561"/>
+<path d="M239 241 390 196 390 214 239 258Z" fill="#FFE5BC"/>
+<path d="m248 247 132-39m-132 44 132-39" stroke="#D9AB80" stroke-width="1.5"/>
+<path d="m239 258 155-45v5l-155 45-141-49v-5Z" fill="#D77B53"/>
+<!-- middle book -->
+<path d="m117 165 149-42 119 40-147 45Z" fill="#B5B5FF"/>
+<path d="m117 165 121 40v22l-121-43q-8-9 0-19Z" fill="#706BDB"/>
+<path d="m238 205 146-43v20l-146 45Z" fill="#E7E5FF"/>
+<path d="m248 213 126-37m-126 43 126-37" stroke="#B4B1E9" stroke-width="1.5"/>
+<path d="m238 227 149-44v5l-149 44-122-44v-5Z" fill="#5B58BF"/>
+<!-- top book -->
+<path d="m111 134 139-42 127 39-140 44Z" fill="url(#cover)"/>
+<path d="m111 134 126 40v20l-126-41q-8-10 0-19Z" fill="#7774E4"/>
+<path d="m237 174 140-43v19l-140 44Z" fill="#F2F0FF"/>
+<path d="m247 181 120-37m-120 43 120-37" stroke="#C4C2EE" stroke-width="1.5"/>
+<path d="m237 194 143-43v5l-143 44-127-42v-5Z" fill="#5955BE"/>
+<!-- graduation cap -->
+<path d="m176 91 5 33q35 34 84 15 19-8 29-20l-2-28Z" fill="#5551BC"/>
+<path d="M131 84 241 49 342 82 230 120Z" fill="#7774E1"/>
+<path d="M131 80 241 45 342 78 230 115Z" fill="url(#cap)"/>
+<path d="m230 115 112-37v5l-112 37-99-36v-4Z" fill="#8581E5"/>
+<path d="m238 78 69 18v30" stroke="#FFD08B" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="238" cy="78" r="5" fill="#FFE4AE"/>
+<path d="m307 124-7 17q7 5 14 0l-5-17Z" fill="#FFC36D"/>
+<!-- accents -->
+<path d="m74 61 3 9 9 3-9 3-3 9-3-9-9-3 9-3Z" fill="#FFCF8C"/>
+<path d="m394 78 2 7 7 2-7 2-2 7-2-7-7-2 7-2Z" fill="#E0DEFF"/>
+<circle cx="105" cy="103" r="4" fill="#C5C1FF"/><circle cx="363" cy="43" r="4" fill="#FFC889"/>
+<path d="m58 139 11-5m-7 15 11-5m323-29 10 5m-14 3 9 5" stroke="#B6B2FF" stroke-width="3" stroke-linecap="round"/>
+</svg>

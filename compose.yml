@@ -1,9 +1,9 @@
+# Secrets and ports come from .env (copy .env.example). Missing secrets stop Compose with an error.
 x-app: &app
-  image: ${LEARNING_IMAGE:-online-learning:local}
-  build: .
   restart: unless-stopped
   volumes:
     - applogs:/var/log/learning
+  networks: [backend]
   depends_on:
     postgres:
       condition: service_healthy
@@ -14,166 +14,289 @@ x-app: &app
     interval: 15s
     timeout: 5s
     retries: 20
-    start_period: 35s
+    start_period: 40s
+  mem_limit: ${APP_MEM_LIMIT:-640m}
+  cpus: ${APP_CPUS:-1.0}
+  logging: &docker-logging
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+x-app-env: &app-env
+  RABBIT_HOST: rabbit
+  RABBIT_USER: ${RABBIT_USER:-learning}
+  RABBIT_PASSWORD: ${RABBIT_PASSWORD:?Set RABBIT_PASSWORD in .env}
 
 services:
   postgres:
     image: postgres:16
+    restart: unless-stopped
     environment:
-      POSTGRES_USER: learning
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-learning}
+      POSTGRES_USER: ${POSTGRES_USER:-learning}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: postgres
+      USER_DB_PASSWORD: ${USER_DB_PASSWORD:?Set USER_DB_PASSWORD in .env}
+      COURSE_DB_PASSWORD: ${COURSE_DB_PASSWORD:?Set COURSE_DB_PASSWORD in .env}
+      ENROLLMENT_DB_PASSWORD: ${ENROLLMENT_DB_PASSWORD:?Set ENROLLMENT_DB_PASSWORD in .env}
+      PROGRESS_DB_PASSWORD: ${PROGRESS_DB_PASSWORD:?Set PROGRESS_DB_PASSWORD in .env}
+      ASSESSMENT_DB_PASSWORD: ${ASSESSMENT_DB_PASSWORD:?Set ASSESSMENT_DB_PASSWORD in .env}
+      NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?Set NOTIFICATION_DB_PASSWORD in .env}
     volumes:
       - pgdata:/var/lib/postgresql/data
-      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/01-databases.sql:ro
+      - ./infra/postgres/init-databases.sh:/docker-entrypoint-initdb.d/01-databases.sh:ro
+    networks: [backend]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U learning"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER}"]
       interval: 5s
       timeout: 5s
       retries: 20
+    mem_limit: 512m
+    logging: *docker-logging
+
   rabbit:
     image: rabbitmq:3.13-management
+    # RabbitMQ stores its data under the node name, so a changing container id would hide the old queues.
+    hostname: rabbit
+    restart: unless-stopped
     environment:
-      RABBITMQ_DEFAULT_USER: learning
-      RABBITMQ_DEFAULT_PASS: ${RABBIT_PASSWORD:-learning}
+      RABBITMQ_DEFAULT_USER: ${RABBIT_USER:-learning}
+      RABBITMQ_DEFAULT_PASS: ${RABBIT_PASSWORD:?Set RABBIT_PASSWORD in .env}
     volumes:
       - rabbitdata:/var/lib/rabbitmq
+    networks: [backend]
+    ports:
+      - "127.0.0.1:${RABBIT_UI_PORT:-15672}:15672"
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 10s
       timeout: 5s
       retries: 20
+    mem_limit: 512m
+    logging: *docker-logging
 
   user:
     <<: *app
+    volumes:
+      - applogs:/var/log/learning
+      - userkeys:/var/lib/learning/keys
+    image: ${IMAGE_PREFIX:-online-learning}-user:${IMAGE_TAG:-local}
+    build: { context: ., args: { SERVICE: user } }
     environment:
-      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m"
-      SERVICE_ROLE: user
+      <<: *app-env
       DB_URL: jdbc:postgresql://postgres:5432/userdb
-      DB_USER: learning
-      DB_PASSWORD: ${POSTGRES_PASSWORD:-learning}
-      RABBIT_HOST: rabbit
-      RABBIT_USER: learning
-      RABBIT_PASSWORD: ${RABBIT_PASSWORD:-learning}
+      DB_USER: user_svc
+      DB_PASSWORD: ${USER_DB_PASSWORD:?Set USER_DB_PASSWORD in .env}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:?Set ADMIN_EMAIL in .env}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env}
+      DEMO_USERS_PASSWORD: ${DEMO_USERS_PASSWORD:-}
 
   course:
     <<: *app
+    volumes:
+      - applogs:/var/log/learning
+      - materials:/var/lib/learning/materials
+    image: ${IMAGE_PREFIX:-online-learning}-course:${IMAGE_TAG:-local}
+    build: { context: ., args: { SERVICE: course } }
     environment:
-      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m"
-      SERVICE_ROLE: course
+      <<: *app-env
       DB_URL: jdbc:postgresql://postgres:5432/coursedb
-      DB_USER: learning
-      DB_PASSWORD: ${POSTGRES_PASSWORD:-learning}
-      RABBIT_HOST: rabbit
-      RABBIT_USER: learning
-      RABBIT_PASSWORD: ${RABBIT_PASSWORD:-learning}
+      DB_USER: course_svc
+      DB_PASSWORD: ${COURSE_DB_PASSWORD:?Set COURSE_DB_PASSWORD in .env}
 
   enrollment:
     <<: *app
+    image: ${IMAGE_PREFIX:-online-learning}-enrollment:${IMAGE_TAG:-local}
+    build: { context: ., args: { SERVICE: enrollment } }
     environment:
-      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m"
-      SERVICE_ROLE: enrollment
+      <<: *app-env
       DB_URL: jdbc:postgresql://postgres:5432/enrollmentdb
-      DB_USER: learning
-      DB_PASSWORD: ${POSTGRES_PASSWORD:-learning}
-      RABBIT_HOST: rabbit
-      RABBIT_USER: learning
-      RABBIT_PASSWORD: ${RABBIT_PASSWORD:-learning}
+      DB_USER: enrollment_svc
+      DB_PASSWORD: ${ENROLLMENT_DB_PASSWORD:?Set ENROLLMENT_DB_PASSWORD in .env}
+      # Rollback demo only: "readiness" makes this release fail its health check.
+      DEMO_FAULT: ${DEMO_FAULT:-}
 
   progress:
     <<: *app
+    image: ${IMAGE_PREFIX:-online-learning}-progress:${IMAGE_TAG:-local}
+    build: { context: ., args: { SERVICE: progress } }
     environment:
-      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m"
-      SERVICE_ROLE: progress
+      <<: *app-env
       DB_URL: jdbc:postgresql://postgres:5432/progressdb
-      DB_USER: learning
-      DB_PASSWORD: ${POSTGRES_PASSWORD:-learning}
-      RABBIT_HOST: rabbit
-      RABBIT_USER: learning
-      RABBIT_PASSWORD: ${RABBIT_PASSWORD:-learning}
+      DB_USER: progress_svc
+      DB_PASSWORD: ${PROGRESS_DB_PASSWORD:?Set PROGRESS_DB_PASSWORD in .env}
 
   assessment:
     <<: *app
+    image: ${IMAGE_PREFIX:-online-learning}-assessment:${IMAGE_TAG:-local}
+    build: { context: ., args: { SERVICE: assessment } }
     environment:
-      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m"
-      SERVICE_ROLE: assessment
+      <<: *app-env
       DB_URL: jdbc:postgresql://postgres:5432/assessmentdb
-      DB_USER: learning
-      DB_PASSWORD: ${POSTGRES_PASSWORD:-learning}
-      RABBIT_HOST: rabbit
-      RABBIT_USER: learning
-      RABBIT_PASSWORD: ${RABBIT_PASSWORD:-learning}
+      DB_USER: assessment_svc
+      DB_PASSWORD: ${ASSESSMENT_DB_PASSWORD:?Set ASSESSMENT_DB_PASSWORD in .env}
 
   notification:
     <<: *app
+    image: ${IMAGE_PREFIX:-online-learning}-notification:${IMAGE_TAG:-local}
+    build: { context: ., args: { SERVICE: notification } }
     environment:
-      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m"
-      SERVICE_ROLE: notification
+      <<: *app-env
       DB_URL: jdbc:postgresql://postgres:5432/notificationdb
-      DB_USER: learning
-      DB_PASSWORD: ${POSTGRES_PASSWORD:-learning}
-      RABBIT_HOST: rabbit
-      RABBIT_USER: learning
-      RABBIT_PASSWORD: ${RABBIT_PASSWORD:-learning}
+      DB_USER: notification_svc
+      DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?Set NOTIFICATION_DB_PASSWORD in .env}
+
+  gateway:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8088}:80"
+    volumes:
+      - ./infra/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./web:/usr/share/nginx/html:ro
+      - applogs:/var/log/learning
+    networks: [edge, backend]
+    depends_on:
+      user: { condition: service_healthy }
+      course: { condition: service_healthy }
+      enrollment: { condition: service_healthy }
+      progress: { condition: service_healthy }
+      assessment: { condition: service_healthy }
+      notification: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    mem_limit: 128m
+    logging: *docker-logging
+
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
+    volumes:
+      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infra/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - promdata:/prometheus
+    networks: [backend, observability]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9090/-/healthy"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+    mem_limit: 384m
+    logging: *docker-logging
+
+  postgres-exporter:
+    image: prometheuscommunity/postgres-exporter:v0.15.0
+    restart: unless-stopped
+    environment:
+      DATA_SOURCE_URI: postgres:5432/postgres?sslmode=disable
+      DATA_SOURCE_USER: ${POSTGRES_USER:-learning}
+      DATA_SOURCE_PASS: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    networks: [backend]
+    depends_on:
+      postgres: { condition: service_healthy }
+    mem_limit: 64m
+    logging: *docker-logging
+
+  node-exporter:
+    image: prom/node-exporter:v1.8.2
+    restart: unless-stopped
+    command: ["--path.rootfs=/host", "--collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run|var/lib/docker/.+)($|/)"]
+    pid: host
+    volumes:
+      - /:/host:ro,rslave
+    networks: [observability]
+    mem_limit: 64m
+    logging: *docker-logging
+
+  grafana:
+    image: grafana/grafana:11.2.0
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD in .env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
+    volumes:
+      - grafanadata:/var/lib/grafana
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    networks: [edge, observability]
+    depends_on:
+      prometheus: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+    mem_limit: 256m
+    logging: *docker-logging
 
   elasticsearch:
     image: docker.elastic.co/elasticsearch/elasticsearch:7.17.26
     profiles: ["logs"]
+    restart: unless-stopped
     environment:
       discovery.type: single-node
       ES_JAVA_OPTS: -Xms512m -Xmx512m
     volumes:
       - esdata:/usr/share/elasticsearch/data
+    networks: [observability]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://127.0.0.1:9200/_cluster/health | grep -qv '\"status\":\"red\"'"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+    mem_limit: 1g
+    logging: *docker-logging
+
   fluent-bit:
     image: fluent/fluent-bit:3.1
     profiles: ["logs"]
+    restart: unless-stopped
     volumes:
       - applogs:/var/log/learning:ro
       - ./infra/fluent-bit/fluent-bit.conf:/fluent-bit/etc/fluent-bit.conf:ro
       - ./infra/fluent-bit/parsers.conf:/fluent-bit/etc/parsers.conf:ro
+      - fluentbit:/var/lib/fluent-bit
+    networks: [observability]
     depends_on:
-      - elasticsearch
+      elasticsearch: { condition: service_healthy }
+    mem_limit: 128m
+    logging: *docker-logging
+
   kibana:
     image: docker.elastic.co/kibana/kibana:7.17.26
     profiles: ["logs"]
+    restart: unless-stopped
     environment:
       ELASTICSEARCH_HOSTS: http://elasticsearch:9200
     ports:
-      - "5601:5601"
+      - "127.0.0.1:${KIBANA_PORT:-5601}:5601"
+    networks: [edge, observability]
     depends_on:
-      - elasticsearch
-  gateway:
-    image: nginx:1.27-alpine
-    ports:
-      - "${WEB_PORT:-8088}:80"
-    volumes:
-      - ./infra/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
-      - ./web:/usr/share/nginx/html:ro
-    depends_on:
-      - user
-      - course
-      - enrollment
-      - progress
-      - assessment
-      - notification
-  prometheus:
-    image: prom/prometheus:v2.54.1
-    ports:
-      - "9090:9090"
-    volumes:
-      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
-      - ./infra/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
-      - promdata:/prometheus
-  grafana:
-    image: grafana/grafana:11.2.0
-    ports:
-      - "${GRAFANA_PORT:-3000}:3000"
-    volumes:
-      - grafanadata:/var/lib/grafana
-      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
-      - ./infra/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      elasticsearch: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://127.0.0.1:5601/api/status | grep -q available"]
+      interval: 20s
+      timeout: 5s
+      retries: 30
+    mem_limit: 768m
+    logging: *docker-logging
+
+networks:
+  edge:
+  backend:
+  observability:
+
 volumes:
+  materials:
+  userkeys:
   esdata:
+  fluentbit:
   applogs:
   pgdata:
   rabbitdata:
