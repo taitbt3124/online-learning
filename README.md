@@ -13,7 +13,7 @@ bash scripts/smoke-test.sh
 python3 scripts/extended_flow.py
 ```
 
-Mở http://localhost:8088 để dùng giao diện demo. Grafana ở http://localhost:3000 và Prometheus ở http://localhost:9090. Các script kiểm thử tạo dữ liệu demo trong database đang chạy.
+Mở http://localhost:8088 để dùng giao diện demo. Grafana ở http://localhost:3000 và Prometheus ở http://localhost:9090. Các script kiểm thử tạo dữ liệu demo trong database đang chạy. Mọi cổng chỉ bind vào `127.0.0.1`; để xem từ máy khác, dùng SSH tunnel hoặc reverse proxy trên host.
 
 Bật log tập trung khi máy đủ RAM
 
