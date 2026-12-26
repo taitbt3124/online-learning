@@ -58,8 +58,16 @@ management:
       probes:
         enabled: true
 logging:
+  # The file is JSON for Fluent Bit (one line per event, stack traces included); the console stays readable.
+  structured:
+    format:
+      file: ecs
   file:
     name: ${LOG_DIR:/var/log/learning}/${app.role}.log
+  logback:
+    rollingpolicy:
+      max-file-size: 20MB
+      max-history: 3
+      total-size-cap: 100MB
   pattern:
-    file: '%d{yyyy-MM-dd''T''HH:mm:ss.SSSXXX} level=%p service=${app.role} correlation=%X{correlationId:-none} %logger{32} - %msg%n'
     console: '%d{yyyy-MM-dd''T''HH:mm:ss.SSSXXX} level=%p service=${app.role} correlation=%X{correlationId:-none} %logger{32} - %msg%n'

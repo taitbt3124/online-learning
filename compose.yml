@@ -109,6 +109,8 @@ services:
       DB_URL: jdbc:postgresql://postgres:5432/enrollmentdb
       DB_USER: enrollment_svc
       DB_PASSWORD: ${ENROLLMENT_DB_PASSWORD:?Set ENROLLMENT_DB_PASSWORD in .env}
+      # Rollback demo only: "readiness" makes this release fail its health check.
+      DEMO_FAULT: ${DEMO_FAULT:-}
 
   progress:
     <<: *app
@@ -148,6 +150,7 @@ services:
     volumes:
       - ./infra/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
       - ./web:/usr/share/nginx/html:ro
+      - applogs:/var/log/learning
     networks: [edge, backend]
     depends_on:
       user: { condition: service_healthy }
@@ -180,6 +183,30 @@ services:
       timeout: 3s
       retries: 5
     mem_limit: 384m
+    logging: *docker-logging
+
+  postgres-exporter:
+    image: prometheuscommunity/postgres-exporter:v0.15.0
+    restart: unless-stopped
+    environment:
+      DATA_SOURCE_URI: postgres:5432/postgres?sslmode=disable
+      DATA_SOURCE_USER: ${POSTGRES_USER:-learning}
+      DATA_SOURCE_PASS: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    networks: [backend]
+    depends_on:
+      postgres: { condition: service_healthy }
+    mem_limit: 64m
+    logging: *docker-logging
+
+  node-exporter:
+    image: prom/node-exporter:v1.8.2
+    restart: unless-stopped
+    command: ["--path.rootfs=/host", "--collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run|var/lib/docker/.+)($|/)"]
+    pid: host
+    volumes:
+      - /:/host:ro,rslave
+    networks: [observability]
+    mem_limit: 64m
     logging: *docker-logging
 
   grafana:
@@ -232,6 +259,7 @@ services:
       - applogs:/var/log/learning:ro
       - ./infra/fluent-bit/fluent-bit.conf:/fluent-bit/etc/fluent-bit.conf:ro
       - ./infra/fluent-bit/parsers.conf:/fluent-bit/etc/parsers.conf:ro
+      - fluentbit:/var/lib/fluent-bit
     networks: [observability]
     depends_on:
       elasticsearch: { condition: service_healthy }
@@ -266,6 +294,7 @@ volumes:
   materials:
   userkeys:
   esdata:
+  fluentbit:
   applogs:
   pgdata:
   rabbitdata:

@@ -1,4 +1,3 @@
-# syntax=docker/dockerfile:1.7
 # Build context is the repository root. Pass SERVICE=user|course|enrollment|progress|assessment|notification.
 FROM gradle:8.13-jdk21 AS build
 ARG SERVICE
