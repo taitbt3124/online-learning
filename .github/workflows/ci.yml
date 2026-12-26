@@ -16,14 +16,15 @@ jobs:
         with:
           gradle-version: '8.13'
       - run: gradle build
-      - run: docker build -t online-learning:local .
+      - run: docker compose build
       - run: docker compose up -d --no-build --wait
       - run: python3 scripts/smoke.py
       - run: python3 scripts/business_cases.py
+      - run: python3 scripts/extended_flow.py
       - run: docker compose down
         if: always()
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: test-report
-          path: build/reports/tests/
+          path: services/*/build/reports/tests/

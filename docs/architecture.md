@@ -1,8 +1,8 @@
-# Kiến trúc
+# Kiến trúc hệ thống
 
 ```mermaid
 flowchart TD
-  W[Web] --> G[Nginx Gateway]
+  W[Web / API client] --> G[Nginx gateway]
   G --> U[User]
   G --> C[Course]
   G --> E[Enrollment]
@@ -10,52 +10,51 @@ flowchart TD
   G --> A[Assessment]
   G --> N[Notification]
   E --> C
-  P --> E
   P --> C
+  P --> E
   A --> E
-  E --> R[RabbitMQ]
-  A --> R
-  R --> N
-  U --> D[(PostgreSQL databases)]
+  E --> Q[RabbitMQ]
+  P --> Q
+  A --> Q
+  Q --> N
+  Q --> E
+  U --> D[(PostgreSQL)]
   C --> D
   E --> D
   P --> D
   A --> D
   N --> D
-  M[Prometheus] --> U
-  M --> C
-  M --> E
-  M --> P
-  M --> A
-  M --> N
-  F[Fluent Bit] --> ES[Elasticsearch]
-  ES --> K[Kibana]
 ```
 
-Mỗi mũi tên đến PostgreSQL dùng database riêng. Prometheus đọc metrics của từng dịch vụ. Fluent Bit đọc file log từ volume chung khi bật profile logs.
+Mỗi service có ứng dụng Spring Boot, image và database riêng. PostgreSQL dùng chung một instance trong môi trường Compose. Các service truy cập dữ liệu của nhau qua REST hoặc nhận sự kiện qua RabbitMQ. Thông tin chi tiết về sự kiện nằm trong [events.md](events.md).
 
-## Ghi danh và học
+## Luồng nghiệp vụ
 
 ```mermaid
 sequenceDiagram
-  participant W as Web
+  participant C as Client
+  participant S as Course
   participant E as Enrollment
-  participant C as Course
-  participant R as RabbitMQ
-  participant N as Notification
   participant P as Progress
   participant A as Assessment
-  W->>E: Ghi danh
-  E->>C: Kiểm tra khóa học
-  E->>R: Sự kiện ghi danh
-  R->>N: Lưu thông báo
-  W->>P: Hoàn thành bài học
+  participant Q as RabbitMQ
+  participant N as Notification
+  C->>S: Tạo khóa, chương và bài
+  C->>S: Xuất bản
+  C->>E: Ghi danh
+  E->>S: Kiểm tra khóa đã xuất bản
+  E->>Q: enrolled qua outbox
+  Q->>N: Lưu thông báo
+  C->>P: Hoàn thành bài
   P->>E: Kiểm tra ghi danh
-  P->>C: Kiểm tra bài học
-  W->>A: Nộp câu trả lời
+  P->>S: Lấy danh sách bài
+  P->>Q: completed khi đủ bài
+  Q->>E: Cập nhật trạng thái
+  Q->>N: Lưu thông báo
+  C->>A: Nộp quiz
   A->>E: Kiểm tra ghi danh
-  A->>R: Sự kiện kết quả
-  R->>N: Lưu thông báo
+  A->>Q: result qua outbox
+  Q->>N: Lưu kết quả
 ```
 
-Khóa chính của tiến độ ngăn ghi trùng. Mã requestId duy nhất giúp trả lại kết quả đã lưu khi gửi lại cùng yêu cầu.
+Gateway định tuyến theo đường dẫn. Prometheus thu thập metrics từ Actuator của từng ứng dụng. Grafana đọc dữ liệu từ Prometheus. Profile logs bật Fluent Bit, Elasticsearch và Kibana để tập trung log.

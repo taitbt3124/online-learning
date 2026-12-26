@@ -1,59 +1,54 @@
 # Nền tảng học trực tuyến
 
-Dự án mô phỏng khóa học, bài học, ghi danh, tiến độ và chấm câu hỏi. Sáu dịch vụ Spring Boot chạy bằng Docker Compose, sử dụng PostgreSQL và RabbitMQ. Giao diện demo có dữ liệu mẫu sẵn.
+Ứng dụng mô phỏng quản lý khóa học, ghi danh, tiến độ, bài kiểm tra và thông báo. Monorepo dùng Java 21, Spring Boot 3.4.5 và Gradle Kotlin DSL. Mỗi service có ứng dụng và image riêng.
 
-## IntelliJ IDEA
+## Chạy cục bộ
 
-Xem [hướng dẫn IntelliJ và danh sách hoàn thiện](docs/intellij-guide.md). Dự án có các cấu hình Run trong thư mục .run.
-
-## Chạy trên máy
-
-Cần Docker Engine và Docker Compose. Trong thư mục dự án chạy
+Cần Docker Engine và Docker Compose.
 
 ```bash
 cp .env.example .env
 docker compose up -d --build --wait
+bash scripts/smoke-test.sh
+python3 scripts/extended_flow.py
 ```
 
-Mở http://localhost:8088 để thao tác. Chọn ghi danh trước, sau đó hoàn thành bài học và trả lời câu hỏi. Xem tiến độ và thông báo bằng nút trên trang. Mở http://localhost:3000 để xem dashboard Grafana và http://localhost:9090 để xem Prometheus.
+Mở http://localhost:8088 để dùng giao diện demo. Grafana ở http://localhost:3000 và Prometheus ở http://localhost:9090. Các script kiểm thử tạo dữ liệu demo trong database đang chạy.
 
-Chạy bộ kiểm tra nghiệp vụ khi hệ thống đã sẵn sàng
+Bật log tập trung khi máy đủ RAM
 
 ```bash
-python3 scripts/smoke.py
+docker compose --profile logs up -d --wait
 ```
 
-Dừng dịch vụ bằng `docker compose down`. Dữ liệu PostgreSQL vẫn nằm trong volume. Các giá trị trong .env.example chỉ dành cho demo cục bộ.
+Kibana ở http://localhost:5601. Tạo data view `learning*` và tìm theo service, level hoặc correlation. Dừng bằng `docker compose --profile logs down`. Volume dữ liệu được giữ lại.
 
-## Log tập trung
+## Cấu trúc
 
-Bật thêm Elasticsearch, Fluent Bit và Kibana khi máy có đủ RAM
+- `libs/common-web` chứa hỗ trợ HTTP, lỗi nghiệp vụ và Correlation ID.
+- `libs/common-messaging` chứa outbox, relay và cấu hình RabbitMQ.
+- `services/*-service` chứa sáu ứng dụng độc lập và schema tương ứng.
+- `compose.yml`, `Dockerfile` và `infra/` chứa cấu hình chạy, gateway Nginx và observability.
+- `scripts/` chứa kiểm thử nghiệp vụ và triển khai image.
+- `docs/` chứa kiến trúc, API, sự kiện và hướng dẫn vận hành.
+
+## Build
 
 ```bash
-docker compose --profile logs up -d
+./gradlew build
+./gradlew :services:assessment-service:test
 ```
 
-Kibana ở http://localhost:5601. Tạo data view `learning*` và tìm trường `service`, `level` hoặc `correlation`. Mỗi HTTP request có mã X-Correlation-ID trong response. Các sự kiện ghi danh và kết quả mang mã này sang dịch vụ thông báo.
+## Luồng demo
 
-## Kiến trúc
+Tạo khóa học, thêm chương và bài học rồi xuất bản. Ghi danh học viên vào khóa đã xuất bản, hoàn thành bài học, nộp quiz và xem thông báo. Script `extended_flow.py` kiểm tra luồng nhiều câu hỏi, gửi lại bài nộp, trạng thái hoàn thành và đánh dấu thông báo đã đọc.
 
-Mỗi dịch vụ có database riêng trên cùng một PostgreSQL instance. Cùng một mã nguồn Java được đóng gói thành một image và chọn vai trò bằng biến SERVICE_ROLE. Gateway chuyển tiếp theo đường dẫn API. Dịch vụ ghi danh và chấm bài gọi HTTP để kiểm tra dữ liệu liên quan. RabbitMQ chuyển sự kiện sang dịch vụ thông báo.
+## Phạm vi hiện tại
 
-Xem [sơ đồ và luồng nghiệp vụ](docs/architecture.md), [API](docs/api.md) và [triển khai](docs/deployment.md).
+Gateway sử dụng Nginx và API tương thích với giao diện cũ. Phiên bản Spring Boot được giữ ở 3.4.5 để giảm thay đổi khi tách module. Chưa triển khai đầy đủ hợp đồng API v1 trong bản thiết kế, các projection bất đồng bộ hoặc toàn bộ quy trình CD trên máy chủ thực. Xem `docs/deployment.md` để biết cách triển khai bằng image có sẵn.
 
-## CI
+## Các màn hình
 
-Workflow GitHub Actions chạy khi mở PR hoặc push lên main. Workflow build Java, chạy unit test, build image và lưu báo cáo test. Chạy `gradle build` với Gradle 8.13 và Java 21 nếu đã cài trên máy.
+Giao diện có các màn hình riêng cho danh mục và chi tiết khóa, ghi danh, bài học, tiến độ, kết quả, thông báo, quản lý khóa và tạo quiz. Dùng mục **Hồ sơ demo** để tạo hoặc chuyển hồ sơ học viên và giảng viên khi trình diễn.
 
-## Demo
-
-1. Mở trang web, ghi danh, hoàn thành bài học và trả lời đúng hoặc sai.
-2. Chạy smoke test để kiểm tra ghi danh, tiến độ không trùng và kết quả khi gửi lại cùng mã yêu cầu.
-3. Mở dashboard Online Learning và tạo thêm request để xem thay đổi metrics.
-4. Bật profile logs, tìm mã correlation trong Kibana.
-5. Dừng dịch vụ course bằng `docker compose stop course`, quan sát trạng thái trên Prometheus sau một phút, rồi chạy `docker compose start course`.
-6. Dùng nhánh và PR để trình diễn CI. Thay đổi một kỳ vọng trong unit test để minh họa CI thất bại, sau đó khôi phục trước khi merge.
-
-## Giới hạn
-
-Đây là bản mô phỏng với danh tính mẫu. Hệ thống chưa triển khai xác thực và phân quyền. Sự kiện được gửi sau khi ghi database, chưa có transactional outbox nên có thể mất thông báo nếu broker lỗi đúng thời điểm. Bản demo chưa có kết nối GitHub, GHCR hoặc VPS thực tế. Các bước quét bảo mật và cấu hình quyền cần người phụ trách thực hiện riêng theo yêu cầu môn học.
+Hồ sơ demo chưa có cơ chế đăng nhập và đăng ký tài khoản thực.

@@ -1,21 +1,20 @@
-# Triển khai
+# Triển khai và vận hành
 
-## Máy cục bộ
+## Local
 
-Compose dùng cùng image cho sáu vai trò. `docker compose up -d --build --wait` build và khởi động hệ thống. Dữ liệu nằm trong các volume Docker.
+Chạy `docker compose up -d --build --wait` từ thư mục gốc. Kiểm tra bằng `bash scripts/smoke-test.sh` và `python3 scripts/extended_flow.py`. Xem trạng thái bằng `docker compose ps` và log bằng `docker compose logs SERVICE`.
 
-## Khi có VPS
+## Image đã phát hành
 
-Sao chép repository sang VPS có Docker Compose. Chuẩn bị cấu hình môi trường phù hợp với máy. Sao lưu và chuyển dữ liệu PostgreSQL nếu cần giữ dữ liệu từ máy local. Image có thể được build trên VPS bằng lệnh Compose như trên.
-
-Nếu đã có image trong registry, đặt LEARNING_IMAGE thành tên image có tag phiên bản rồi chạy
+Mỗi image có tên `IMAGE_PREFIX-service:TAG`, với service là user, course, enrollment, progress, assessment hoặc notification. Ví dụ prefix có thể là `ghcr.io/owner/online-learning`.
 
 ```bash
-bash scripts/deploy.sh IMAGE_TAG PREVIOUS_IMAGE_TAG
+export IMAGE_PREFIX=ghcr.io/owner/online-learning
+bash scripts/deploy.sh NEW_TAG PREVIOUS_TAG
 ```
 
-Thay IMAGE_TAG và PREVIOUS_IMAGE_TAG bằng tên image đầy đủ. Script tải image, khởi động, chờ health check và chạy smoke test. Nếu kiểm tra thất bại và có image trước đó, script thử khởi động lại phiên bản trước. Rollback image không hoàn tác thay đổi dữ liệu.
+Script kéo image, chờ healthcheck và chạy smoke test. Nếu kiểm tra sau khởi động thất bại và có tag trước, script thử quay về tag trước. Có thể chạy `bash scripts/rollback.sh PREVIOUS_TAG` với cùng IMAGE_PREFIX. Rollback image không hoàn tác dữ liệu. Cần sao lưu và kiểm tra tương thích schema trước khi đổi phiên bản.
 
-## Minh chứng
+## Sự cố
 
-Lưu kết quả workflow CI, báo cáo test, tag image và kết quả smoke test. Đối với demo rollback, dùng hai phiên bản image đã có sẵn và ghi lại kết quả triển khai. Việc xuất bản GHCR và triển khai từ GitHub Actions cần hoàn thiện trên tài khoản và máy chủ thực tế.
+Xem trạng thái service trên Prometheus và dashboard Grafana. Dùng Correlation ID từ response để tìm log trong Kibana khi bật profile logs. Khởi động lại service đã dừng bằng `docker compose start SERVICE`. Kiểm tra outbox chưa gửi và hàng đợi DLQ khi sự kiện không đến. Đối chiếu trạng thái nghiệp vụ trước khi phát lại sự kiện.

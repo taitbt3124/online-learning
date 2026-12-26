@@ -1,6 +1,4 @@
 x-app: &app
-  image: ${LEARNING_IMAGE:-online-learning:local}
-  build: .
   restart: unless-stopped
   volumes:
     - applogs:/var/log/learning
@@ -46,6 +44,11 @@ services:
 
   user:
     <<: *app
+    image: ${IMAGE_PREFIX:-online-learning}-user:${IMAGE_TAG:-local}
+    build:
+      context: .
+      args:
+        SERVICE: user
     environment:
       JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m"
       SERVICE_ROLE: user
@@ -58,6 +61,14 @@ services:
 
   course:
     <<: *app
+    volumes:
+      - applogs:/var/log/learning
+      - materials:/var/lib/learning/materials
+    image: ${IMAGE_PREFIX:-online-learning}-course:${IMAGE_TAG:-local}
+    build:
+      context: .
+      args:
+        SERVICE: course
     environment:
       JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m"
       SERVICE_ROLE: course
@@ -70,6 +81,11 @@ services:
 
   enrollment:
     <<: *app
+    image: ${IMAGE_PREFIX:-online-learning}-enrollment:${IMAGE_TAG:-local}
+    build:
+      context: .
+      args:
+        SERVICE: enrollment
     environment:
       JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m"
       SERVICE_ROLE: enrollment
@@ -82,6 +98,11 @@ services:
 
   progress:
     <<: *app
+    image: ${IMAGE_PREFIX:-online-learning}-progress:${IMAGE_TAG:-local}
+    build:
+      context: .
+      args:
+        SERVICE: progress
     environment:
       JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m"
       SERVICE_ROLE: progress
@@ -94,6 +115,11 @@ services:
 
   assessment:
     <<: *app
+    image: ${IMAGE_PREFIX:-online-learning}-assessment:${IMAGE_TAG:-local}
+    build:
+      context: .
+      args:
+        SERVICE: assessment
     environment:
       JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m"
       SERVICE_ROLE: assessment
@@ -106,6 +132,11 @@ services:
 
   notification:
     <<: *app
+    image: ${IMAGE_PREFIX:-online-learning}-notification:${IMAGE_TAG:-local}
+    build:
+      context: .
+      args:
+        SERVICE: notification
     environment:
       JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m"
       SERVICE_ROLE: notification
@@ -173,6 +204,7 @@ services:
       - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./infra/grafana/dashboards:/var/lib/grafana/dashboards:ro
 volumes:
+  materials:
   esdata:
   applogs:
   pgdata:
