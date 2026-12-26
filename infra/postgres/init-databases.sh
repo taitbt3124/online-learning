@@ -6,7 +6,7 @@ set -euo pipefail
 admin=${POSTGRES_USER:?}
 
 for svc in user course enrollment progress assessment notification; do
-  var="$(echo "$svc" | tr a-z A-Z)_DB_PASSWORD"
+  var="$(echo "$svc" | tr '[:lower:]' '[:upper:]')_DB_PASSWORD"
   password=${!var:?"$var is required"}
   role="${svc}_svc"
   db="${svc}db"

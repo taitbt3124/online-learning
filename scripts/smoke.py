@@ -1,48 +1,17 @@
-"""Read-mostly smoke test used after every deploy. Exits non-zero on failure."""
-import json
-import os
-import time
-import urllib.error
-import urllib.request
+"""Smoke test run after every deploy: login, catalog, enrollment, progress, quiz. Exits non-zero on failure."""
 import uuid
 
-BASE = "http://localhost:" + os.getenv("WEB_PORT", "8088") + "/api/"
+from client import COURSE, LESSON, QUIZ, Client, eventually, new_user, setting, login
 
-
-def ident(n):
-    return "00000000-0000-0000-0000-" + str(n).zfill(12)
-
-
-def call(path, body=None, headers=None):
-    data = json.dumps(body).encode() if body is not None else None
-    req = urllib.request.Request(BASE + path, data=data,
-                                 headers={"Content-Type": "application/json", **(headers or {})})
-    with urllib.request.urlopen(req, timeout=15) as response:
-        return json.load(response)
-
-
-def eventually(action, seconds=20):
-    """Projections are updated asynchronously; retry until they catch up."""
-    deadline = time.monotonic() + seconds
-    while True:
-        try:
-            return action()
-        except (urllib.error.HTTPError, AssertionError):
-            if time.monotonic() > deadline:
-                raise
-            time.sleep(1)
-
-
-student, course, lesson, quiz = map(ident, (1, 3, 4, 5))
-assert any(c["id"] == course for c in call("course"))
-assert call("enrollment", {"userId": student, "courseId": course})["active"]
-payload = {"userId": student, "courseId": course, "lessonId": lesson}
-eventually(lambda: call("progress", payload))
-call("progress", payload)
-assert sum(p["lessonId"] == lesson for p in call("progress/" + student)) == 1
-key = {"Idempotency-Key": str(uuid.uuid4())}
-answer = {"studentId": student, "answers": [0]}
-result = eventually(lambda: call("assessment/quizzes/" + quiz + "/submissions", answer, key))
+Client().get("courses", expect=401)
+demo = setting("DEMO_USERS_PASSWORD")
+student = login("student@demo.local", demo) if demo else new_user(name="Smoke test")
+assert student.get("users/me")["role"] == "STUDENT"
+assert any(c["id"] == COURSE for c in student.get("courses?size=100")["items"])
+assert student.post("enrollments", {"courseId": COURSE})["status"] in ("ACTIVE", "COMPLETED")
+assert eventually(lambda: student.put(f"progress/lessons/{LESSON}/complete"))["percent"] == 100
+key = str(uuid.uuid4())
+result = eventually(lambda: student.submit(QUIZ, [0], key))
 assert result["score"] == 100
-assert call("assessment/quizzes/" + quiz + "/submissions", answer, key)["id"] == result["id"]
+assert student.submit(QUIZ, [0], key, expect=200)["id"] == result["id"]
 print("Business smoke checks passed.")

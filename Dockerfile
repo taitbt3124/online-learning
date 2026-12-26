@@ -3,7 +3,7 @@
 FROM gradle:8.13-jdk21 AS build
 ARG SERVICE
 WORKDIR /src
-COPY settings.gradle.kts build.gradle.kts ./
+COPY settings.gradle.kts build.gradle.kts gradle.properties ./
 COPY libs ./libs
 COPY services ./services
 RUN --mount=type=cache,target=/home/gradle/.gradle/caches \
@@ -13,11 +13,11 @@ RUN --mount=type=cache,target=/home/gradle/.gradle/caches \
 
 FROM eclipse-temurin:21-jre
 ARG SERVICE
-LABEL org.opencontainers.image.source="https://github.com/OWNER/online-learning" \
+LABEL org.opencontainers.image.source="https://github.com/taitbt3124/online-learning" \
       org.opencontainers.image.title="online-learning-${SERVICE}"
 RUN useradd --system --uid 10001 --no-create-home app \
- && mkdir -p /var/log/learning /var/lib/learning/materials \
- && chown app /var/log/learning /var/lib/learning/materials
+ && mkdir -p /var/log/learning /var/lib/learning/materials /var/lib/learning/keys \
+ && chown app /var/log/learning /var/lib/learning/materials /var/lib/learning/keys
 WORKDIR /app
 COPY --from=build /layers/dependencies/ ./
 COPY --from=build /layers/spring-boot-loader/ ./

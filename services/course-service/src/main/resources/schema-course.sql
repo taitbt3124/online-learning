@@ -21,3 +21,9 @@ CREATE TABLE IF NOT EXISTS active_enrollments (
  student_id UUID NOT NULL, course_id UUID NOT NULL, version BIGINT NOT NULL, active BOOLEAN NOT NULL,
  PRIMARY KEY(student_id, course_id)
 );
+ALTER TABLE courses ADD COLUMN IF NOT EXISTS description TEXT NOT NULL DEFAULT '';
+-- Copied from the instructor's token so course lists need no call to User Service.
+ALTER TABLE courses ADD COLUMN IF NOT EXISTS instructor_name VARCHAR(120) NOT NULL DEFAULT '';
+ALTER TABLE courses ALTER COLUMN status SET DEFAULT 'DRAFT';
+CREATE INDEX IF NOT EXISTS lessons_course_idx ON lessons(course_id);
+CREATE INDEX IF NOT EXISTS lesson_materials_lesson_idx ON lesson_materials(lesson_id);

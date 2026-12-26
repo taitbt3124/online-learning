@@ -8,6 +8,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MissingRequestHeaderException;
@@ -45,6 +46,12 @@ class DependencyErrors {
         MissingServletRequestPartException.class})
     ProblemDetail invalidInput(Exception error) {
         return problem(HttpStatus.BAD_REQUEST, "Dữ liệu nhập thiếu hoặc sai định dạng");
+    }
+
+    /** Raised by @PreAuthorize inside the controller call, so the filter chain's handler does not see it. */
+    @ExceptionHandler(AccessDeniedException.class)
+    ProblemDetail denied(AccessDeniedException error) {
+        return problem(HttpStatus.FORBIDDEN, "Không có quyền thực hiện");
     }
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)

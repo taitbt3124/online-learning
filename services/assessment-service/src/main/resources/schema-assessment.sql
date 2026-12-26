@@ -38,3 +38,9 @@ CREATE TABLE IF NOT EXISTS active_enrollments (
  student_id UUID NOT NULL, course_id UUID NOT NULL, version BIGINT NOT NULL, active BOOLEAN NOT NULL,
  PRIMARY KEY(student_id, course_id)
 );
+ALTER TABLE quiz_submissions ADD COLUMN IF NOT EXISTS submitted_at TIMESTAMPTZ NOT NULL DEFAULT now();
+ALTER TABLE quiz_submissions ADD COLUMN IF NOT EXISTS graded_by UUID;
+ALTER TABLE quiz_submissions ADD COLUMN IF NOT EXISTS graded_at TIMESTAMPTZ;
+UPDATE quiz_submissions SET status='PENDING_GRADING' WHERE status='PENDING';
+CREATE INDEX IF NOT EXISTS quizzes_course_idx ON quizzes(course_id);
+CREATE INDEX IF NOT EXISTS quiz_submissions_quiz_idx ON quiz_submissions(quiz_id, status);

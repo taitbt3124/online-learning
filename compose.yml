@@ -73,6 +73,9 @@ services:
 
   user:
     <<: *app
+    volumes:
+      - applogs:/var/log/learning
+      - userkeys:/var/lib/learning/keys
     image: ${IMAGE_PREFIX:-online-learning}-user:${IMAGE_TAG:-local}
     build: { context: ., args: { SERVICE: user } }
     environment:
@@ -80,6 +83,9 @@ services:
       DB_URL: jdbc:postgresql://postgres:5432/userdb
       DB_USER: user_svc
       DB_PASSWORD: ${USER_DB_PASSWORD:?Set USER_DB_PASSWORD in .env}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:?Set ADMIN_EMAIL in .env}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env}
+      DEMO_USERS_PASSWORD: ${DEMO_USERS_PASSWORD:-}
 
   course:
     <<: *app
@@ -258,6 +264,7 @@ networks:
 
 volumes:
   materials:
+  userkeys:
   esdata:
   applogs:
   pgdata:

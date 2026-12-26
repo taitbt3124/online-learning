@@ -3,3 +3,6 @@ build/
 .env
 *.log
 .idea/
+
+__pycache__/
+.deploy/

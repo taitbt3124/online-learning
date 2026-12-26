@@ -3,6 +3,9 @@ server:
   shutdown: graceful
 app:
   role: notification
+  security:
+    issuer: ${JWT_ISSUER:online-learning}
+    jwks-url: ${USER_URL:http://user:8080}/.well-known/jwks.json
   messaging:
     queue: notification.events
     bindings: course.published,enrollment.created,enrollment.cancelled,course.completed,assessment.submitted,assessment.graded
@@ -53,7 +56,7 @@ management:
         enabled: true
 logging:
   file:
-    name: /var/log/learning/${app.role}.log
+    name: ${LOG_DIR:/var/log/learning}/${app.role}.log
   pattern:
     file: '%d{yyyy-MM-dd''T''HH:mm:ss.SSSXXX} level=%p service=${app.role} correlation=%X{correlationId:-none} %logger{32} - %msg%n'
     console: '%d{yyyy-MM-dd''T''HH:mm:ss.SSSXXX} level=%p service=${app.role} correlation=%X{correlationId:-none} %logger{32} - %msg%n'

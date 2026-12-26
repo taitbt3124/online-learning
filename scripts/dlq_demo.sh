@@ -4,7 +4,10 @@
 # Uses the RabbitMQ management API published on localhost (RABBIT_UI_PORT).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-set -a; . ./.env; set +a
+set -a
+# shellcheck source=/dev/null
+. ./.env
+set +a
 api="http://127.0.0.1:${RABBIT_UI_PORT:-15672}/api"
 auth="${RABBIT_USER:-learning}:${RABBIT_PASSWORD:?}"
 depth() { curl -fsS -u "$auth" "$api/queues/%2F/notification.events.dlq" | python3 -c 'import sys,json;print(json.load(sys.stdin)["messages"])'; }

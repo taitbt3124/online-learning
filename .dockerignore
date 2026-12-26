@@ -4,3 +4,7 @@ build
 .env
 **/build
 **/.gradle
+.deploy
+docs
+reports
+**/__pycache__
