@@ -50,14 +50,28 @@ jobs:
           prom/prometheus:v2.54.1 check config /etc/prometheus/prometheus.yml
       - run: docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint:1.7.7
 
+  # One download of the libraries for all images. Maven Central refuses six cold builds at once.
+  dependencies:
+    name: Libraries for the images
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: dependencies
+          cache-from: type=gha,scope=dependencies
+          cache-to: type=gha,scope=dependencies,mode=max
+
   image:
     name: Image ${{ matrix.service }}
+    needs: dependencies
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
-      # Six cold builds at once hit the request limit of Maven Central.
-      max-parallel: 3
       matrix:
         service: [user, course, enrollment, progress, assessment, notification]
     env:
@@ -74,8 +88,11 @@ jobs:
             SERVICE=${{ matrix.service }}
           labels: |
             org.opencontainers.image.revision=${{ github.sha }}
-          cache-from: type=gha,scope=${{ matrix.service }}
-          cache-to: type=gha,scope=${{ matrix.service }},mode=max
+          cache-from: |
+            type=gha,scope=dependencies
+            type=gha,scope=${{ matrix.service }}
+          # Final layers only; the libraries are already stored under their own scope.
+          cache-to: type=gha,scope=${{ matrix.service }}
       - name: Trivy report (HIGH and CRITICAL)
         run: |
           mkdir -p trivy
@@ -124,7 +141,7 @@ jobs:
   ci-passed:
     name: CI passed
     if: always()
-    needs: [build, config, image, e2e]
+    needs: [build, config, dependencies, image, e2e]
     runs-on: ubuntu-latest
     steps:
       - run: '[[ "${{ contains(needs.*.result, ''failure'') || contains(needs.*.result, ''cancelled'') || contains(needs.*.result, ''skipped'') }}" == false ]]'
