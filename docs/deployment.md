@@ -1,20 +1,64 @@
-# Triển khai và vận hành
+# Triển khai
 
-## Local
+## Tổng quan
 
-Chạy `docker compose up -d --build --wait` từ thư mục gốc. Kiểm tra bằng `bash scripts/smoke-test.sh` và `python3 scripts/extended_flow.py`. Xem trạng thái bằng `docker compose ps` và log bằng `docker compose logs SERVICE`.
+Merge vào `main` → CI build, test, quét và chạy e2e → CD đẩy đúng các image đó lên GHCR → SSH vào server → deploy → smoke test → lỗi thì tự quay về bản trước.
 
-## Image đã phát hành
+Image: `ghcr.io/taitbt3124/online-learning-<service>:<commit SHA>`, với service là `user`, `course`, `enrollment`, `progress`, `assessment`, `notification`.
 
-Mỗi image có tên `IMAGE_PREFIX-service:TAG`, với service là user, course, enrollment, progress, assessment hoặc notification. Ví dụ prefix có thể là `ghcr.io/owner/online-learning`.
+## Chuẩn bị server
 
-```bash
-export IMAGE_PREFIX=ghcr.io/owner/online-learning
-bash scripts/deploy.sh NEW_TAG PREVIOUS_TAG
+1. Ubuntu, ít nhất 6 GB RAM và 20 GB đĩa trống. Cài Docker Engine có Compose, Python 3, `curl`.
+2. User deploy thuộc nhóm `docker`, đăng nhập được bằng khóa SSH.
+3. Tạo năm secret trong Settings > Secrets and variables > Actions:
+
+| Secret | Giá trị |
+|---|---|
+| `SSH_HOST`, `SSH_USER`, `SSH_PORT` | Địa chỉ, user, cổng |
+| `SSH_PRIVATE_KEY` | Khóa riêng dành cho deploy |
+| `SSH_KNOWN_HOSTS` | Kết quả `ssh-keyscan -p PORT HOST`, đã đối chiếu fingerprint |
+
+Không cần secret cho GHCR: workflow dùng token tạm của GitHub. Không cần tạo `.env`: lần deploy đầu tự sinh mật khẩu ngẫu nhiên.
+
+## Trên server
+
+```
+~/online-learning/.deploy/
+  shared/.env        cấu hình và mật khẩu, quyền 0600
+  releases/<SHA>/    file của từng bản
+  live               liên kết tới bản đang chạy
+  current, previous  tag hiện tại và tag trước
+  history.log        lịch sử deploy và rollback
 ```
 
-Script kéo image, chờ healthcheck và chạy smoke test. Nếu kiểm tra sau khởi động thất bại và có tag trước, script thử quay về tag trước. Có thể chạy `bash scripts/rollback.sh PREVIOUS_TAG` với cùng IMAGE_PREFIX. Rollback image không hoàn tác dữ liệu. Cần sao lưu và kiểm tra tương thích schema trước khi đổi phiên bản.
+Bản deploy dùng project Compose `online-learning-prod`, tách biệt volume với stack phát triển. Cổng: web 9088, Grafana 9300, Prometheus 9390, Kibana 9561, RabbitMQ 9672, đều trên `127.0.0.1`. Đổi cổng trong `shared/.env`.
 
-## Sự cố
+Xem từ máy cá nhân:
 
-Xem trạng thái service trên Prometheus và dashboard Grafana. Dùng Correlation ID từ response để tìm log trong Kibana khi bật profile logs. Khởi động lại service đã dừng bằng `docker compose start SERVICE`. Kiểm tra outbox chưa gửi và hàng đợi DLQ khi sự kiện không đến. Đối chiếu trạng thái nghiệp vụ trước khi phát lại sự kiện.
+```bash
+ssh -L 9088:127.0.0.1:9088 -L 9300:127.0.0.1:9300 -L 9561:127.0.0.1:9561 USER@HOST
+```
+
+Mở cho người dùng ngoài thì đặt Caddy hoặc Nginx có TLS trên host, trỏ về `127.0.0.1:9088`, và cho phép upload 110 MB.
+
+## Rollback
+
+| Cách | Khi nào |
+|---|---|
+| Tự động | Healthcheck hoặc smoke test của bản mới thất bại |
+| `bash ~/online-learning/.deploy/live/scripts/rollback.sh` | Quay về bản trước. Cần `IMAGE_PREFIX=ghcr.io/taitbt3124/online-learning` |
+| Actions > CD > Run workflow, nhập SHA | Triển khai lại một bản bất kỳ có trên GHCR |
+
+Dữ liệu không quay lui. Thay đổi schema chỉ thêm cột và bảng nên image cũ vẫn chạy được.
+
+Diễn tập bản lỗi: chạy workflow CD thủ công, nhập SHA và chọn **fault**. Enrollment sẽ không bao giờ sẵn sàng, deploy thất bại và hệ thống quay về bản trước.
+
+## Sao lưu
+
+```bash
+cd ~/online-learning/.deploy/live && export COMPOSE_PROJECT_NAME=online-learning-prod
+docker compose exec -T postgres sh -c 'pg_dumpall -U "$POSTGRES_USER"' | gzip > backup-$(date +%F).sql.gz
+docker run --rm -v online-learning-prod_materials:/m:ro -v "$PWD:/b" busybox tar -czf /b/materials-$(date +%F).tar.gz -C /m .
+```
+
+Bản sao lưu có mật khẩu đã băm và dữ liệu cá nhân, cần giữ riêng tư.
