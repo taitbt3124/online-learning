@@ -116,12 +116,11 @@ call(
 
 print("TC05 PASS - Dap an ngoai pham vi")
 
-call(
-    "/enrollment/" + student_id + "/" + COURSE,
-    method="DELETE"
-)
-
-call("/progress", progress, expected=400)
+# Học viên ở TC03 đã hoàn thành khóa một bài, nên dùng học viên khác để kiểm tra hủy.
+other_id = call("/user", {"name": "Học viên hủy " + str(uuid.uuid4())[:8], "role": "STUDENT"})["id"]
+call("/enrollment", {"userId": other_id, "courseId": COURSE})
+call("/enrollment/" + other_id + "/" + COURSE, method="DELETE")
+call("/progress", {"userId": other_id, "courseId": COURSE, "lessonId": LESSON}, expected=400)
 print("TC06 PASS - Huy ghi danh")
 
 print("All business cases passed.")
