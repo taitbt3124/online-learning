@@ -34,6 +34,14 @@ subprojects {
         configFile = rootProject.file("config/checkstyle/checkstyle.xml")
         maxWarnings = 0
     }
+    // Lets the image build download the libraries in a layer of its own, before any source is copied.
+    tasks.register("downloadDependencies") {
+        val names = setOf("annotationProcessor", "compileClasspath", "runtimeClasspath", "productionRuntimeClasspath")
+        val files = configurations.matching { it.name in names }.map { configuration ->
+            configuration.incoming.artifactView { componentFilter { it is ModuleComponentIdentifier } }.files
+        }
+        doLast { files.forEach { it.files } }
+    }
     tasks.withType<JacocoReport>().configureEach {
         executionData(fileTree(layout.buildDirectory) { include("jacoco/*.exec") })
         reports { xml.required.set(true) }
