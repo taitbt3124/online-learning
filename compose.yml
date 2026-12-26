@@ -34,9 +34,15 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-learning}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: postgres
+      USER_DB_PASSWORD: ${USER_DB_PASSWORD:?Set USER_DB_PASSWORD in .env}
+      COURSE_DB_PASSWORD: ${COURSE_DB_PASSWORD:?Set COURSE_DB_PASSWORD in .env}
+      ENROLLMENT_DB_PASSWORD: ${ENROLLMENT_DB_PASSWORD:?Set ENROLLMENT_DB_PASSWORD in .env}
+      PROGRESS_DB_PASSWORD: ${PROGRESS_DB_PASSWORD:?Set PROGRESS_DB_PASSWORD in .env}
+      ASSESSMENT_DB_PASSWORD: ${ASSESSMENT_DB_PASSWORD:?Set ASSESSMENT_DB_PASSWORD in .env}
+      NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?Set NOTIFICATION_DB_PASSWORD in .env}
     volumes:
       - pgdata:/var/lib/postgresql/data
-      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/01-databases.sql:ro
+      - ./infra/postgres/init-databases.sh:/docker-entrypoint-initdb.d/01-databases.sh:ro
     networks: [backend]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER}"]
@@ -72,8 +78,8 @@ services:
     environment:
       <<: *app-env
       DB_URL: jdbc:postgresql://postgres:5432/userdb
-      DB_USER: ${POSTGRES_USER:-learning}
-      DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      DB_USER: user_svc
+      DB_PASSWORD: ${USER_DB_PASSWORD:?Set USER_DB_PASSWORD in .env}
 
   course:
     <<: *app
@@ -85,8 +91,8 @@ services:
     environment:
       <<: *app-env
       DB_URL: jdbc:postgresql://postgres:5432/coursedb
-      DB_USER: ${POSTGRES_USER:-learning}
-      DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      DB_USER: course_svc
+      DB_PASSWORD: ${COURSE_DB_PASSWORD:?Set COURSE_DB_PASSWORD in .env}
 
   enrollment:
     <<: *app
@@ -95,8 +101,8 @@ services:
     environment:
       <<: *app-env
       DB_URL: jdbc:postgresql://postgres:5432/enrollmentdb
-      DB_USER: ${POSTGRES_USER:-learning}
-      DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      DB_USER: enrollment_svc
+      DB_PASSWORD: ${ENROLLMENT_DB_PASSWORD:?Set ENROLLMENT_DB_PASSWORD in .env}
 
   progress:
     <<: *app
@@ -105,8 +111,8 @@ services:
     environment:
       <<: *app-env
       DB_URL: jdbc:postgresql://postgres:5432/progressdb
-      DB_USER: ${POSTGRES_USER:-learning}
-      DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      DB_USER: progress_svc
+      DB_PASSWORD: ${PROGRESS_DB_PASSWORD:?Set PROGRESS_DB_PASSWORD in .env}
 
   assessment:
     <<: *app
@@ -115,8 +121,8 @@ services:
     environment:
       <<: *app-env
       DB_URL: jdbc:postgresql://postgres:5432/assessmentdb
-      DB_USER: ${POSTGRES_USER:-learning}
-      DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      DB_USER: assessment_svc
+      DB_PASSWORD: ${ASSESSMENT_DB_PASSWORD:?Set ASSESSMENT_DB_PASSWORD in .env}
 
   notification:
     <<: *app
@@ -125,8 +131,8 @@ services:
     environment:
       <<: *app-env
       DB_URL: jdbc:postgresql://postgres:5432/notificationdb
-      DB_USER: ${POSTGRES_USER:-learning}
-      DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      DB_USER: notification_svc
+      DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?Set NOTIFICATION_DB_PASSWORD in .env}
 
   gateway:
     image: nginx:1.27-alpine
