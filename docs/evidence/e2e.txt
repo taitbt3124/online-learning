@@ -1,0 +1,4 @@
+PASS smoke: Business smoke checks passed.
+PASS business_cases: All business cases passed.
+PASS extended_flow: Extended business flow passed.
+PASS authz_cases: Authorization matrix passed (129 checks).

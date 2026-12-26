@@ -1,0 +1,9 @@
+Correlation ID: 4875edd7-379f-079b-a993-c4decfd2eeee
+2026-12-26T20:31:31.498Z course-service         INFO  request method=GET path=/api/v1/courses/00000000-0000-0000-0000-000000000003/summary status=200 durationMs=2
+2026-12-26T20:31:31.505Z enrollment-service     INFO  request method=POST path=/api/v1/enrollments status=201 durationMs=12
+2026-12-26T20:31:31.506Z gateway                INFO  POST /api/v1/enrollments 201
+2026-12-26T20:31:31.604Z progress-service       INFO  Event processed type=enrollment.created eventId=d0b96707-694b-42d0-bf1e-c29d88fccc73
+2026-12-26T20:31:31.608Z notification-service   INFO  Event processed type=enrollment.created eventId=d0b96707-694b-42d0-bf1e-c29d88fccc73
+2026-12-26T20:31:31.610Z enrollment-service     INFO  Event published type=enrollment.created eventId=d0b96707-694b-42d0-bf1e-c29d88fccc73
+2026-12-26T20:31:31.610Z course-service         INFO  Event processed type=enrollment.created eventId=d0b96707-694b-42d0-bf1e-c29d88fccc73
+2026-12-26T20:31:31.610Z assessment-service     INFO  Event processed type=enrollment.created eventId=d0b96707-694b-42d0-bf1e-c29d88fccc73
