@@ -1,0 +1,102 @@
+name: CD
+# Runs after CI passed on main and ships exactly the images that CI built, scanned and tested.
+# Manual run: deploy or roll back to a tag that is already on GHCR, optionally with a controlled fault.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Full commit SHA already published on GHCR
+        required: true
+      fault:
+        description: Make this release fail its readiness check to demonstrate the automatic rollback
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      packages: write
+    env:
+      TAG: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: image-*
+          path: images
+          merge-multiple: true
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+      - uses: docker/login-action@v3
+        with: { registry: ghcr.io, username: '${{ github.actor }}', password: '${{ github.token }}' }
+      - run: |
+          for file in images/*.tar.gz; do gunzip -c "$file" | docker load; done
+          for service in user course enrollment progress assessment notification; do
+            image="ghcr.io/$GITHUB_REPOSITORY-$service:$TAG"
+            docker push "$image"
+            echo "- \`$image\`" >> "$GITHUB_STEP_SUMMARY"
+          done
+
+  deploy:
+    needs: publish
+    if: always() && (needs.publish.result == 'success' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: read
+    env:
+      TAG: ${{ github.event.workflow_run.head_sha || inputs.tag }}
+      FAULT: ${{ inputs.fault && 'readiness' || '' }}
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+      SSH_PORT: ${{ secrets.SSH_PORT }}
+      # Inside the project folder on the server, apart from the working copy. Relative to the home directory.
+      DEPLOY_DIR: online-learning/.deploy
+    steps:
+      - name: Check the tag
+        run: '[[ "$TAG" =~ ^[0-9a-f]{40}$ ]]'
+      - uses: actions/checkout@v4
+        with: { ref: '${{ env.TAG }}' }
+      - name: Configure SSH
+        env:
+          KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf 'Host server\n  HostName %s\n  User %s\n  Port %s\n  IdentityFile ~/.ssh/deploy\n  IdentitiesOnly yes\n  StrictHostKeyChecking yes\n  ServerAliveInterval 15\n' \
+            "$SSH_HOST" "$SSH_USER" "$SSH_PORT" > ~/.ssh/config
+      - name: Copy the release files
+        run: |
+          # shellcheck disable=SC2029
+          tar -cz compose.yml .env.example infra scripts web | ssh server \
+            "mkdir -p '$DEPLOY_DIR/releases/$TAG' && tar -xz -C '$DEPLOY_DIR/releases/$TAG'"
+      - name: Deploy, smoke test, roll back on failure
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+          GHCR_USER: ${{ github.actor }}
+        run: |
+          # shellcheck disable=SC2029
+          printf '%s' "$GHCR_TOKEN" | ssh server \
+            "cd '$DEPLOY_DIR/releases/$TAG' && GHCR_USER='$GHCR_USER' DEMO_FAULT='$FAULT' IMAGE_PREFIX='ghcr.io/$GITHUB_REPOSITORY' bash scripts/deploy.sh '$TAG'" \
+            2>&1 | tee deploy.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: deploy-log, path: deploy.log }
+      - name: Remove the key
+        if: always()
+        run: rm -f ~/.ssh/deploy
