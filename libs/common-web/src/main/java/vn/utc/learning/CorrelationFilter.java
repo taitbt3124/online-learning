@@ -5,34 +5,42 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
-import java.time.Duration;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
-import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestClient;
 import org.springframework.web.filter.OncePerRequestFilter;
 
+/** Puts the request's Correlation ID into the MDC and response, and logs one line per request. */
 @Component
-class CorrelationFilter extends OncePerRequestFilter {
-    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(CorrelationFilter.class);
-    @Override protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain)
+@Order(Ordered.HIGHEST_PRECEDENCE)
+public class CorrelationFilter extends OncePerRequestFilter {
+    public static final String HEADER = "X-Correlation-ID";
+    public static final String MDC_KEY = "correlationId";
+    private static final Logger LOG = LoggerFactory.getLogger(CorrelationFilter.class);
+
+    /** Returns the given ID if it is a UUID, otherwise a new one. */
+    public static String normalize(String id) {
+        try { return UUID.fromString(id == null ? "" : id).toString(); }
+        catch (IllegalArgumentException e) { return UUID.randomUUID().toString(); }
+    }
+
+    @Override
+    protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain)
         throws ServletException, IOException {
-        String id = req.getHeader("X-Correlation-ID");
-        try { id = UUID.fromString(id == null ? "" : id).toString(); }
-        catch (IllegalArgumentException e) { id = UUID.randomUUID().toString(); }
-        MDC.put("correlationId", id);
-        res.setHeader("X-Correlation-ID", id);
+        String id = normalize(req.getHeader(HEADER));
+        MDC.put(MDC_KEY, id);
+        res.setHeader(HEADER, id);
         long started = System.nanoTime();
         try { chain.doFilter(req, res); } finally {
-            if (!req.getRequestURI().startsWith("/actuator/")) LOG.info("request method={} path={} status={} durationMs={}", req.getMethod(),
-                req.getRequestURI(), res.getStatus(), (System.nanoTime()-started)/1_000_000);
-            MDC.remove("correlationId");
+            if (!req.getRequestURI().startsWith("/actuator/")) {
+                LOG.info("request method={} path={} status={} durationMs={}", req.getMethod(), req.getRequestURI(),
+                    res.getStatus(), (System.nanoTime() - started) / 1_000_000);
+            }
+            MDC.remove(MDC_KEY);
         }
     }
 }
-

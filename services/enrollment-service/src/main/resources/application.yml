@@ -1,5 +1,6 @@
 server:
   port: 8080
+  shutdown: graceful
 app:
   user-url: ${USER_URL:http://user:8080}
   outbox:

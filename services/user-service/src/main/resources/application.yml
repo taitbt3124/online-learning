@@ -1,5 +1,6 @@
 server:
   port: 8080
+  shutdown: graceful
 app:
   role: user
   course-url: ${COURSE_URL:http://course:8080}
