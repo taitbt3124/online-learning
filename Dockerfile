@@ -26,4 +26,4 @@ COPY --from=build /layers/application/ ./
 COPY infra/health.sh /app/health.sh
 USER app
 EXPOSE 8080
-ENTRYPOINT ["java","-XX:MaxRAMPercentage=70","org.springframework.boot.loader.launch.JarLauncher"]
+ENTRYPOINT ["java","-XX:MaxRAMPercentage=50","org.springframework.boot.loader.launch.JarLauncher"]

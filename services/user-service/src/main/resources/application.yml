@@ -7,8 +7,8 @@ app:
 spring:
   datasource:
     url: ${DB_URL:jdbc:postgresql://postgres:5432/userdb}
-    username: ${DB_USER:learning}
-    password: ${DB_PASSWORD:learning}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
   sql:
     init:
       mode: always
@@ -24,7 +24,7 @@ spring:
           multiplier: 2
     host: ${RABBIT_HOST:rabbit}
     username: ${RABBIT_USER:learning}
-    password: ${RABBIT_PASSWORD:learning}
+    password: ${RABBIT_PASSWORD}
   jackson:
     deserialization:
       fail-on-unknown-properties: false

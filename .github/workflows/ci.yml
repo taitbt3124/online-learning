@@ -16,6 +16,7 @@ jobs:
         with:
           gradle-version: '8.13'
       - run: gradle build
+      - run: sed "s/change-me/ci-$GITHUB_RUN_ID/" .env.example > .env
       - run: docker compose build
       - run: docker compose up -d --no-build --wait
       - run: python3 scripts/smoke.py

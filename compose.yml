@@ -1,7 +1,9 @@
+# Secrets and ports come from .env (copy .env.example). Missing secrets stop Compose with an error.
 x-app: &app
   restart: unless-stopped
   volumes:
     - applogs:/var/log/learning
+  networks: [backend]
   depends_on:
     postgres:
       condition: service_healthy
@@ -12,52 +14,66 @@ x-app: &app
     interval: 15s
     timeout: 5s
     retries: 20
-    start_period: 35s
+    start_period: 40s
+  mem_limit: ${APP_MEM_LIMIT:-640m}
+  cpus: ${APP_CPUS:-1.0}
+  logging: &docker-logging
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+x-app-env: &app-env
+  RABBIT_HOST: rabbit
+  RABBIT_USER: ${RABBIT_USER:-learning}
+  RABBIT_PASSWORD: ${RABBIT_PASSWORD:?Set RABBIT_PASSWORD in .env}
 
 services:
   postgres:
     image: postgres:16
+    restart: unless-stopped
     environment:
-      POSTGRES_USER: learning
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-learning}
+      POSTGRES_USER: ${POSTGRES_USER:-learning}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: postgres
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/01-databases.sql:ro
+    networks: [backend]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U learning"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER}"]
       interval: 5s
       timeout: 5s
       retries: 20
+    mem_limit: 512m
+    logging: *docker-logging
+
   rabbit:
     image: rabbitmq:3.13-management
+    restart: unless-stopped
     environment:
-      RABBITMQ_DEFAULT_USER: learning
-      RABBITMQ_DEFAULT_PASS: ${RABBIT_PASSWORD:-learning}
+      RABBITMQ_DEFAULT_USER: ${RABBIT_USER:-learning}
+      RABBITMQ_DEFAULT_PASS: ${RABBIT_PASSWORD:?Set RABBIT_PASSWORD in .env}
     volumes:
       - rabbitdata:/var/lib/rabbitmq
+    networks: [backend]
+    ports:
+      - "127.0.0.1:${RABBIT_UI_PORT:-15672}:15672"
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 10s
       timeout: 5s
       retries: 20
+    mem_limit: 512m
+    logging: *docker-logging
 
   user:
     <<: *app
     image: ${IMAGE_PREFIX:-online-learning}-user:${IMAGE_TAG:-local}
-    build:
-      context: .
-      args:
-        SERVICE: user
+    build: { context: ., args: { SERVICE: user } }
     environment:
-      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m"
-      SERVICE_ROLE: user
+      <<: *app-env
       DB_URL: jdbc:postgresql://postgres:5432/userdb
-      DB_USER: learning
-      DB_PASSWORD: ${POSTGRES_PASSWORD:-learning}
-      RABBIT_HOST: rabbit
-      RABBIT_USER: learning
-      RABBIT_PASSWORD: ${RABBIT_PASSWORD:-learning}
+      DB_USER: ${POSTGRES_USER:-learning}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
 
   course:
     <<: *app
@@ -65,144 +81,175 @@ services:
       - applogs:/var/log/learning
       - materials:/var/lib/learning/materials
     image: ${IMAGE_PREFIX:-online-learning}-course:${IMAGE_TAG:-local}
-    build:
-      context: .
-      args:
-        SERVICE: course
+    build: { context: ., args: { SERVICE: course } }
     environment:
-      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m"
-      SERVICE_ROLE: course
+      <<: *app-env
       DB_URL: jdbc:postgresql://postgres:5432/coursedb
-      DB_USER: learning
-      DB_PASSWORD: ${POSTGRES_PASSWORD:-learning}
-      RABBIT_HOST: rabbit
-      RABBIT_USER: learning
-      RABBIT_PASSWORD: ${RABBIT_PASSWORD:-learning}
+      DB_USER: ${POSTGRES_USER:-learning}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
 
   enrollment:
     <<: *app
     image: ${IMAGE_PREFIX:-online-learning}-enrollment:${IMAGE_TAG:-local}
-    build:
-      context: .
-      args:
-        SERVICE: enrollment
+    build: { context: ., args: { SERVICE: enrollment } }
     environment:
-      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m"
-      SERVICE_ROLE: enrollment
+      <<: *app-env
       DB_URL: jdbc:postgresql://postgres:5432/enrollmentdb
-      DB_USER: learning
-      DB_PASSWORD: ${POSTGRES_PASSWORD:-learning}
-      RABBIT_HOST: rabbit
-      RABBIT_USER: learning
-      RABBIT_PASSWORD: ${RABBIT_PASSWORD:-learning}
+      DB_USER: ${POSTGRES_USER:-learning}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
 
   progress:
     <<: *app
     image: ${IMAGE_PREFIX:-online-learning}-progress:${IMAGE_TAG:-local}
-    build:
-      context: .
-      args:
-        SERVICE: progress
+    build: { context: ., args: { SERVICE: progress } }
     environment:
-      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m"
-      SERVICE_ROLE: progress
+      <<: *app-env
       DB_URL: jdbc:postgresql://postgres:5432/progressdb
-      DB_USER: learning
-      DB_PASSWORD: ${POSTGRES_PASSWORD:-learning}
-      RABBIT_HOST: rabbit
-      RABBIT_USER: learning
-      RABBIT_PASSWORD: ${RABBIT_PASSWORD:-learning}
+      DB_USER: ${POSTGRES_USER:-learning}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
 
   assessment:
     <<: *app
     image: ${IMAGE_PREFIX:-online-learning}-assessment:${IMAGE_TAG:-local}
-    build:
-      context: .
-      args:
-        SERVICE: assessment
+    build: { context: ., args: { SERVICE: assessment } }
     environment:
-      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m"
-      SERVICE_ROLE: assessment
+      <<: *app-env
       DB_URL: jdbc:postgresql://postgres:5432/assessmentdb
-      DB_USER: learning
-      DB_PASSWORD: ${POSTGRES_PASSWORD:-learning}
-      RABBIT_HOST: rabbit
-      RABBIT_USER: learning
-      RABBIT_PASSWORD: ${RABBIT_PASSWORD:-learning}
+      DB_USER: ${POSTGRES_USER:-learning}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
 
   notification:
     <<: *app
     image: ${IMAGE_PREFIX:-online-learning}-notification:${IMAGE_TAG:-local}
-    build:
-      context: .
-      args:
-        SERVICE: notification
+    build: { context: ., args: { SERVICE: notification } }
     environment:
-      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m"
-      SERVICE_ROLE: notification
+      <<: *app-env
       DB_URL: jdbc:postgresql://postgres:5432/notificationdb
-      DB_USER: learning
-      DB_PASSWORD: ${POSTGRES_PASSWORD:-learning}
-      RABBIT_HOST: rabbit
-      RABBIT_USER: learning
-      RABBIT_PASSWORD: ${RABBIT_PASSWORD:-learning}
+      DB_USER: ${POSTGRES_USER:-learning}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
 
-  elasticsearch:
-    image: docker.elastic.co/elasticsearch/elasticsearch:7.17.26
-    profiles: ["logs"]
-    environment:
-      discovery.type: single-node
-      ES_JAVA_OPTS: -Xms512m -Xmx512m
-    volumes:
-      - esdata:/usr/share/elasticsearch/data
-  fluent-bit:
-    image: fluent/fluent-bit:3.1
-    profiles: ["logs"]
-    volumes:
-      - applogs:/var/log/learning:ro
-      - ./infra/fluent-bit/fluent-bit.conf:/fluent-bit/etc/fluent-bit.conf:ro
-      - ./infra/fluent-bit/parsers.conf:/fluent-bit/etc/parsers.conf:ro
-    depends_on:
-      - elasticsearch
-  kibana:
-    image: docker.elastic.co/kibana/kibana:7.17.26
-    profiles: ["logs"]
-    environment:
-      ELASTICSEARCH_HOSTS: http://elasticsearch:9200
-    ports:
-      - "5601:5601"
-    depends_on:
-      - elasticsearch
   gateway:
     image: nginx:1.27-alpine
+    restart: unless-stopped
     ports:
       - "${WEB_PORT:-8088}:80"
     volumes:
       - ./infra/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
       - ./web:/usr/share/nginx/html:ro
+    networks: [edge, backend]
     depends_on:
-      - user
-      - course
-      - enrollment
-      - progress
-      - assessment
-      - notification
+      user: { condition: service_healthy }
+      course: { condition: service_healthy }
+      enrollment: { condition: service_healthy }
+      progress: { condition: service_healthy }
+      assessment: { condition: service_healthy }
+      notification: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    mem_limit: 128m
+    logging: *docker-logging
+
   prometheus:
     image: prom/prometheus:v2.54.1
+    restart: unless-stopped
     ports:
-      - "9090:9090"
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
     volumes:
       - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./infra/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
       - promdata:/prometheus
+    networks: [backend, observability]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9090/-/healthy"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+    mem_limit: 384m
+    logging: *docker-logging
+
   grafana:
     image: grafana/grafana:11.2.0
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD in .env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
     ports:
       - "${GRAFANA_PORT:-3000}:3000"
     volumes:
       - grafanadata:/var/lib/grafana
       - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./infra/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    networks: [edge, observability]
+    depends_on:
+      prometheus: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+    mem_limit: 256m
+    logging: *docker-logging
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:7.17.26
+    profiles: ["logs"]
+    restart: unless-stopped
+    environment:
+      discovery.type: single-node
+      ES_JAVA_OPTS: -Xms512m -Xmx512m
+    volumes:
+      - esdata:/usr/share/elasticsearch/data
+    networks: [observability]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://127.0.0.1:9200/_cluster/health | grep -qv '\"status\":\"red\"'"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+    mem_limit: 1g
+    logging: *docker-logging
+
+  fluent-bit:
+    image: fluent/fluent-bit:3.1
+    profiles: ["logs"]
+    restart: unless-stopped
+    volumes:
+      - applogs:/var/log/learning:ro
+      - ./infra/fluent-bit/fluent-bit.conf:/fluent-bit/etc/fluent-bit.conf:ro
+      - ./infra/fluent-bit/parsers.conf:/fluent-bit/etc/parsers.conf:ro
+    networks: [observability]
+    depends_on:
+      elasticsearch: { condition: service_healthy }
+    mem_limit: 128m
+    logging: *docker-logging
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:7.17.26
+    profiles: ["logs"]
+    restart: unless-stopped
+    environment:
+      ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+    ports:
+      - "${KIBANA_PORT:-5601}:5601"
+    networks: [edge, observability]
+    depends_on:
+      elasticsearch: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://127.0.0.1:5601/api/status | grep -q available"]
+      interval: 20s
+      timeout: 5s
+      retries: 30
+    mem_limit: 768m
+    logging: *docker-logging
+
+networks:
+  edge:
+  backend:
+  observability:
+
 volumes:
   materials:
   esdata:
