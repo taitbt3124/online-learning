@@ -15,9 +15,9 @@ class Enrollment {
     private final JdbcTemplate db;
     private final RestClient client;
     private final String courseUrl,userUrl;
-    private final EventPublisher events;
+    private final EnrollmentEvents events;
     Enrollment(JdbcTemplate db, RestClient.Builder builder, @Value("${app.course-url}") String url,
-        @Value("${app.user-url}") String userUrl, EventPublisher events) {
+        @Value("${app.user-url}") String userUrl, EnrollmentEvents events) {
         this.db=db; this.client=builder.build(); this.courseUrl=url; this.userUrl=userUrl; this.events=events;
     }
     record CourseState(UUID id,String title,UUID instructor,String status) {}
@@ -37,8 +37,13 @@ class Enrollment {
         }
         var course=client.get().uri(courseUrl+"/api/course/"+in.courseId()).retrieve().body(CourseState.class);
         ApiSupport.require(course!=null && "PUBLISHED".equals(course.status()),"Khóa học chưa xuất bản");
-        int changed=db.update("INSERT INTO enrollments(user_id,course_id,active) VALUES (?,?,true) ON CONFLICT(user_id,course_id) DO UPDATE SET active=true, completed=false WHERE NOT enrollments.active",in.userId(),in.courseId());
-        if(changed>0) events.publish("enrolled",in.userId(),"Đã ghi danh khóa học "+in.courseId());
+        var changed=db.query("""
+            INSERT INTO enrollments(user_id,course_id,active,version) VALUES (?,?,true,1)
+            ON CONFLICT(user_id,course_id) DO UPDATE SET active=true, completed=false, version=enrollments.version+1
+            WHERE NOT enrollments.active RETURNING id, version""",
+            (r,n)->new EnrollmentEvents.Change(r.getObject("id",UUID.class),in.userId(),in.courseId(),r.getLong("version")),
+            in.userId(),in.courseId());
+        changed.forEach(c->events.created(c));
         return new Entry(in.userId(),in.courseId(),true);
     }
     record EnrollmentView(UUID userId,UUID courseId,String status) {}
@@ -53,8 +58,9 @@ class Enrollment {
     @DeleteMapping("/{user}/{course}") @Transactional Entry cancel(@PathVariable UUID user,@PathVariable UUID course) {
         Boolean completed=db.queryForObject("SELECT EXISTS(SELECT 1 FROM enrollments WHERE user_id=? AND course_id=? AND completed)",Boolean.class,user,course);
         if(Boolean.TRUE.equals(completed)) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,"Khóa học đã hoàn thành");
-        int changed=db.update("UPDATE enrollments SET active=false WHERE user_id=? AND course_id=? AND active",user,course);
-        if(changed>0) events.publish("cancelled",user,"Đã hủy ghi danh khóa học "+course);
+        var changed=db.query("UPDATE enrollments SET active=false, version=version+1 WHERE user_id=? AND course_id=? AND active RETURNING id, version",
+            (r,n)->new EnrollmentEvents.Change(r.getObject("id",UUID.class),user,course,r.getLong("version")),user,course);
+        changed.forEach(c->events.cancelled(c));
         return new Entry(user,course,false);
     }
 }

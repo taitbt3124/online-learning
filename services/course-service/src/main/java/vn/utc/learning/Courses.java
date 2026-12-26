@@ -41,7 +41,8 @@ class Courses {
 @Service
 class CourseService {
     private final JdbcTemplate db;
-    CourseService(JdbcTemplate db) { this.db=db; }
+    private final OutboxWriter outbox;
+    CourseService(JdbcTemplate db,OutboxWriter outbox) { this.db=db; this.outbox=outbox; }
     record Course(UUID id,String title,UUID instructor,String status) {}
     record Chapter(UUID id,UUID courseId,String title,int position) {}
     record Lesson(UUID id,UUID courseId,String title,String content,UUID chapterId,int position) {}
@@ -146,7 +147,14 @@ class CourseService {
         var c=ApiSupport.found(rows.isEmpty()?null:rows.getFirst());
         if(c.status().equals("PUBLISHED")) return c;
         ApiSupport.require(!lessons(id).isEmpty(),"Khóa học cần ít nhất một bài học");
-        db.update("UPDATE courses SET status='PUBLISHED' WHERE id=?",id);
+        db.update("UPDATE courses SET status='PUBLISHED', announced=true WHERE id=?",id);
+        announce(get(id));
         return get(id);
+    }
+    /** Writes course.published; must run in the transaction that publishes the course. */
+    void announce(Course c) {
+        var lessonIds=lessons(c.id()).stream().map(Lesson::id).toList();
+        outbox.append(EventTypes.COURSE_PUBLISHED,java.util.Map.of("courseId",c.id(),"instructorId",c.instructor(),
+            "title",c.title(),"lessonIds",lessonIds));
     }
 }

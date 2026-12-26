@@ -6,7 +6,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import java.util.UUID;
 @Configuration
 class DemoData {
-    @Bean ApplicationRunner seed(JdbcTemplate db) {
+    @Bean @org.springframework.core.annotation.Order(0) ApplicationRunner seed(JdbcTemplate db) {
         return args -> {
             UUID student=UUID.fromString("00000000-0000-0000-0000-000000000001");
             UUID teacher=UUID.fromString("00000000-0000-0000-0000-000000000002");

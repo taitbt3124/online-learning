@@ -4,7 +4,6 @@ plugins {
 }
 dependencies {
     implementation(project(":libs:common-web"))
-    implementation(project(":libs:common-messaging"))
     implementation("org.springframework.boot:spring-boot-starter-jdbc")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("io.micrometer:micrometer-registry-prometheus")

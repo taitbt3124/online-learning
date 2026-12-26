@@ -54,15 +54,28 @@ chapter = call("course/" + course + "/chapters", {"title": "Chương 1", "positi
 lesson = upload_lesson(course, "Bài 1", "Nội dung", chapter)["id"]
 assert call("course/" + course + "/publish", {})["status"] == "PUBLISHED"
 call("enrollment", {"userId": student, "courseId": course})
-call("progress", {"userId": student, "courseId": course, "lessonId": lesson})
+
+
+def retry(action, seconds=20):
+    deadline = time.monotonic() + seconds
+    while True:
+        try:
+            return action()
+        except urllib.error.HTTPError:
+            if time.monotonic() > deadline:
+                raise
+            time.sleep(1)
+
+
+retry(lambda: call("progress", {"userId": student, "courseId": course, "lessonId": lesson}))
 summary = call("progress/" + student + "/courses/" + course)
 assert summary["percent"] == 100
-quiz = call("assessment/quizzes", {
+quiz = retry(lambda: call("assessment/quizzes", {
     "courseId": course, "title": "Quiz demo", "questions": [
         {"question": "Chọn một", "options": ["A", "B"], "correctIndex": 0},
         {"question": "Chọn hai", "options": ["A", "B"], "correctIndex": 1}
     ]
-})["id"]
+}))["id"]
 key = str(uuid.uuid4())
 payload = {"studentId": student, "answers": [0, 1]}
 result = call("assessment/quizzes/" + quiz + "/submissions", payload, headers={"Idempotency-Key": key})

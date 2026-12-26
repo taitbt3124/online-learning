@@ -3,13 +3,11 @@ package vn.utc.learning;
 import java.util.*;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.client.RestClient;
 import org.springframework.web.server.ResponseStatusException;
 
 @RestController
@@ -34,13 +32,18 @@ class Quizzes {
 class QuizService {
     private final JdbcTemplate db;
     private final ObjectMapper json;
-    private final EventPublisher events;
-    private final RestClient client;
-    private final String enrollmentUrl,courseUrl;
-    QuizService(JdbcTemplate db,ObjectMapper json,EventPublisher events,RestClient.Builder builder,
-        @Value("${app.enrollment-url}") String enrollmentUrl,@Value("${app.course-url}") String courseUrl) {
-        this.db=db; this.json=json; this.events=events; this.client=builder.build();
-        this.enrollmentUrl=enrollmentUrl; this.courseUrl=courseUrl;
+    private final OutboxWriter outbox;
+    QuizService(JdbcTemplate db,ObjectMapper json,OutboxWriter outbox) {
+        this.db=db; this.json=json; this.outbox=outbox;
+    }
+    /** Instructor of a published course from the course.published projection, or null. */
+    UUID instructorOf(UUID course) {
+        var rows=db.queryForList("SELECT instructor_id FROM published_courses WHERE course_id=?",UUID.class,course);
+        return rows.isEmpty()?null:rows.getFirst();
+    }
+    private void graded(UUID submission,UUID quiz,UUID course,UUID student,int score) {
+        outbox.append(EventTypes.ASSESSMENT_GRADED,Map.of("submissionId",submission,"quizId",quiz,"courseId",course,
+            "studentId",student,"score",score));
     }
     record QuestionInput(String question,List<String> options,Integer correctIndex,String type) {}
     record Create(UUID courseId,String title,List<QuestionInput> questions) {}
@@ -50,8 +53,6 @@ class QuizService {
     record Result(UUID id,UUID quizId,UUID studentId,UUID requestId,Integer score,String status) {}
     record Essay(UUID questionId,String question,String answer,Integer score,String feedback) {}
     record Grade(Integer score,String feedback) {}
-    record EnrollmentState(boolean active) {}
-    record CourseState(String status) {}
     private String encode(Object value) {
         try { return json.writeValueAsString(value); } catch(Exception e) { throw new IllegalStateException(e); }
     }
@@ -62,8 +63,7 @@ class QuizService {
     @Transactional Quiz create(Create in) {
         ApiSupport.require(in.courseId()!=null && in.questions()!=null && !in.questions().isEmpty(),"Thiếu thông tin quiz");
         String title=ApiSupport.text(in.title(),200,"Tên quiz");
-        var course=client.get().uri(courseUrl+"/api/course/"+in.courseId()).retrieve().body(CourseState.class);
-        ApiSupport.require(course!=null && "PUBLISHED".equals(course.status()),"Chỉ tạo quiz cho khóa đã xuất bản");
+        ApiSupport.require(instructorOf(in.courseId())!=null,"Chỉ tạo quiz cho khóa đã xuất bản");
         UUID id=ApiSupport.id();
         db.update("INSERT INTO quizzes(id,course_id,title) VALUES (?,?,?)",id,in.courseId(),title);
         int position=0;
@@ -134,9 +134,7 @@ class QuizService {
             return old.getKey();
         }
         var quiz=get(id);
-        var state=client.get().uri(enrollmentUrl+"/api/enrollment/"+in.studentId()+"/"+quiz.courseId())
-            .retrieve().body(EnrollmentState.class);
-        ApiSupport.require(state!=null && state.active(),"Chưa ghi danh");
+        ApiSupport.require(EnrollmentProjection.isActive(db,in.studentId(),quiz.courseId()),"Chưa ghi danh");
         var keys=db.query("SELECT * FROM quiz_questions WHERE quiz_id=? ORDER BY position",(r,n)->
             new Key(r.getObject("id",UUID.class),r.getString("type"),r.getInt("correct_index"),options(r.getString("options")).size()),id);
         ApiSupport.require(in.answers().size()==keys.size() && !keys.isEmpty(),"Số đáp án không hợp lệ");
@@ -161,7 +159,9 @@ class QuizService {
         db.update("INSERT INTO quiz_submissions(id,quiz_id,student_id,request_id,answers,score,status,auto_points,question_count) VALUES (?,?,?,?,?,?,?,?,?)",
             submission,id,in.studentId(),key,data,score,status,points,keys.size());
         texts.forEach((question,answer)->db.update("INSERT INTO quiz_essay_grades(submission_id,question_id,answer) VALUES (?,?,?)",submission,question,answer));
-        if(score!=null) events.publish("result",in.studentId(),"Kết quả bài kiểm tra: "+score+" điểm",id);
+        if(score!=null) graded(submission,id,quiz.courseId(),in.studentId(),score);
+        else outbox.append(EventTypes.ASSESSMENT_SUBMITTED,Map.of("submissionId",submission,"quizId",id,
+            "courseId",quiz.courseId(),"studentId",in.studentId(),"instructorId",instructorOf(quiz.courseId())));
         return new Result(submission,id,in.studentId(),key,score,status);
     }
     List<Result> results(UUID student) {
@@ -196,9 +196,24 @@ class QuizService {
             int score=db.queryForObject("SELECT round((auto_points+?)::numeric/question_count)::int FROM quiz_submissions WHERE id=?",
                 Integer.class,essayPoints,id);
             db.update("UPDATE quiz_submissions SET score=?,status='GRADED' WHERE id=?",score,id);
-            events.publish("result",result.studentId(),"Kết quả bài kiểm tra: "+score+" điểm",result.quizId());
+            graded(id,result.quizId(),get(result.quizId()).courseId(),result.studentId(),score);
             return new Result(id,result.quizId(),result.studentId(),result.requestId(),score,"GRADED");
         }
         return result;
+    }
+}
+
+/** Keeps published courses (owner check) and active learners (who may submit) from events. */
+@org.springframework.stereotype.Component
+class AssessmentProjection implements EventHandler {
+    private final JdbcTemplate db;
+    AssessmentProjection(JdbcTemplate db) { this.db=db; }
+    @Override public Set<String> types() {
+        return Set.of(EventTypes.COURSE_PUBLISHED,EventTypes.ENROLLMENT_CREATED,EventTypes.ENROLLMENT_CANCELLED);
+    }
+    @Override public void handle(EventEnvelope event) {
+        if(!event.type().equals(EventTypes.COURSE_PUBLISHED)) { EnrollmentProjection.apply(db,event); return; }
+        db.update("INSERT INTO published_courses(course_id,instructor_id,title) VALUES (?,?,?) ON CONFLICT DO NOTHING",
+            event.uuid("courseId"),event.uuid("instructorId"),event.text("title"));
     }
 }

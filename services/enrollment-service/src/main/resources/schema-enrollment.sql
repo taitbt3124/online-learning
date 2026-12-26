@@ -2,11 +2,10 @@ CREATE TABLE IF NOT EXISTS enrollments (
  user_id UUID NOT NULL, course_id UUID NOT NULL, active BOOLEAN NOT NULL DEFAULT TRUE,
  PRIMARY KEY(user_id, course_id)
 );
-
-CREATE TABLE IF NOT EXISTS outbox (
- id UUID PRIMARY KEY, routing_key TEXT NOT NULL, payload TEXT NOT NULL,
- created_at TIMESTAMPTZ NOT NULL DEFAULT now(), sent_at TIMESTAMPTZ
-);
-CREATE INDEX IF NOT EXISTS outbox_pending_idx ON outbox(created_at) WHERE sent_at IS NULL;
-
 ALTER TABLE enrollments ADD COLUMN IF NOT EXISTS completed BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE enrollments ADD COLUMN IF NOT EXISTS id UUID NOT NULL DEFAULT gen_random_uuid();
+ALTER TABLE enrollments ADD COLUMN IF NOT EXISTS version BIGINT NOT NULL DEFAULT 0;
+CREATE UNIQUE INDEX IF NOT EXISTS enrollments_id_idx ON enrollments(id);
+CREATE TABLE IF NOT EXISTS published_courses (
+ course_id UUID PRIMARY KEY, instructor_id UUID NOT NULL
+);

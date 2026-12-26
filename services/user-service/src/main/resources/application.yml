@@ -3,9 +3,9 @@ server:
   shutdown: graceful
 app:
   role: user
-  course-url: ${COURSE_URL:http://course:8080}
-  enrollment-url: ${ENROLLMENT_URL:http://enrollment:8080}
 spring:
+  application:
+    name: user-service
   datasource:
     url: ${DB_URL:jdbc:postgresql://postgres:5432/userdb}
     username: ${DB_USER}
@@ -14,30 +14,20 @@ spring:
     init:
       mode: always
       schema-locations: classpath:schema-${app.role}.sql
-  rabbitmq:
-    listener:
-      simple:
-        default-requeue-rejected: false
-        retry:
-          enabled: true
-          max-attempts: 3
-          initial-interval: 1s
-          multiplier: 2
-    host: ${RABBIT_HOST:rabbit}
-    username: ${RABBIT_USER:learning}
-    password: ${RABBIT_PASSWORD}
   jackson:
     deserialization:
       fail-on-unknown-properties: false
 management:
   metrics:
+    tags:
+      application: ${spring.application.name}
     distribution:
       percentiles-histogram:
         http.server.requests: true
   endpoints:
     web:
       exposure:
-        include: health,info,prometheus,metrics
+        include: health,info,prometheus
   endpoint:
     health:
       probes:

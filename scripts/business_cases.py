@@ -1,4 +1,5 @@
 import json
+import time
 import uuid
 import urllib.request
 import urllib.error
@@ -7,10 +8,10 @@ BASE = "http://localhost:8088/api"
 
 COURSE = "00000000-0000-0000-0000-000000000003"
 LESSON = "00000000-0000-0000-0000-000000000004"
-ASSESSMENT = "00000000-0000-0000-0000-000000000005"
+QUIZ = "00000000-0000-0000-0000-000000000005"
 
 
-def call(path, data=None, method=None, expected=200):
+def call(path, data=None, method=None, expected=200, headers=None):
     payload = None
 
     if data is not None:
@@ -19,7 +20,7 @@ def call(path, data=None, method=None, expected=200):
     request = urllib.request.Request(
         BASE + path,
         data=payload,
-        headers={"Content-Type": "application/json"},
+        headers={"Content-Type": "application/json", **(headers or {})},
         method=method
     )
 
@@ -39,6 +40,18 @@ def call(path, data=None, method=None, expected=200):
         return json.loads(body)
 
     return None
+
+
+def eventually(action, seconds=20):
+    """Projections in Progress and Assessment are updated by events, so wait for them."""
+    deadline = time.monotonic() + seconds
+    while True:
+        try:
+            return action()
+        except AssertionError:
+            if time.monotonic() > deadline:
+                raise
+            time.sleep(1)
 
 
 student = call("/user", {
@@ -69,7 +82,7 @@ assert first["active"] is True
 assert second["active"] is True
 print("TC02 PASS - Ghi danh lap")
 
-call("/progress", progress)
+eventually(lambda: call("/progress", progress))
 call("/progress", progress)
 
 records = call("/progress/" + student_id)
@@ -82,37 +95,17 @@ matching = [
 assert len(matching) == 1
 print("TC03 PASS - Khong trung tien do")
 
-submission = {
-    "userId": student_id,
-    "answer": 0,
-    "requestId": str(uuid.uuid4())
-}
-
-result1 = call(
-    "/assessment/" + ASSESSMENT + "/submit",
-    submission
-)
-
-result2 = call(
-    "/assessment/" + ASSESSMENT + "/submit",
-    submission
-)
+key = {"Idempotency-Key": str(uuid.uuid4())}
+submission = {"studentId": student_id, "answers": [0]}
+result1 = call("/assessment/quizzes/" + QUIZ + "/submissions", submission, headers=key)
+result2 = call("/assessment/quizzes/" + QUIZ + "/submissions", submission, headers=key)
 
 assert result1["score"] == 100
 assert result1["id"] == result2["id"]
 print("TC04 PASS - Khong cham trung")
 
-invalid = {
-    "userId": student_id,
-    "answer": 99,
-    "requestId": str(uuid.uuid4())
-}
-
-call(
-    "/assessment/" + ASSESSMENT + "/submit",
-    invalid,
-    expected=400
-)
+call("/assessment/quizzes/" + QUIZ + "/submissions", {"studentId": student_id, "answers": [99]},
+     expected=400, headers={"Idempotency-Key": str(uuid.uuid4())})
 
 print("TC05 PASS - Dap an ngoai pham vi")
 
@@ -120,6 +113,7 @@ print("TC05 PASS - Dap an ngoai pham vi")
 other_id = call("/user", {"name": "Học viên hủy " + str(uuid.uuid4())[:8], "role": "STUDENT"})["id"]
 call("/enrollment", {"userId": other_id, "courseId": COURSE})
 call("/enrollment/" + other_id + "/" + COURSE, method="DELETE")
+time.sleep(3)  # let enrollment.cancelled reach the Progress projection
 call("/progress", {"userId": other_id, "courseId": COURSE, "lessonId": LESSON}, expected=400)
 print("TC06 PASS - Huy ghi danh")
 

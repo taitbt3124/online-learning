@@ -2,22 +2,33 @@ server:
   port: 8080
   shutdown: graceful
 app:
+  role: enrollment
   user-url: ${USER_URL:http://user:8080}
+  course-url: ${COURSE_URL:http://course:8080}
   outbox:
     enabled: true
-  role: enrollment
-  course-url: ${COURSE_URL:http://course:8080}
-  enrollment-url: ${ENROLLMENT_URL:http://enrollment:8080}
+  messaging:
+    queue: enrollment.events
+    bindings: course.published,course.completed
 spring:
+  application:
+    name: enrollment-service
   datasource:
-    url: ${DB_URL:jdbc:postgresql://postgres:5432/userdb}
+    url: ${DB_URL:jdbc:postgresql://postgres:5432/enrollmentdb}
     username: ${DB_USER}
     password: ${DB_PASSWORD}
   sql:
     init:
       mode: always
-      schema-locations: classpath:schema-${app.role}.sql
+      schema-locations: classpath:schema-messaging.sql,classpath:schema-${app.role}.sql
   rabbitmq:
+    host: ${RABBIT_HOST:rabbit}
+    username: ${RABBIT_USER:learning}
+    password: ${RABBIT_PASSWORD}
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
     listener:
       simple:
         default-requeue-rejected: false
@@ -26,22 +37,20 @@ spring:
           max-attempts: 3
           initial-interval: 1s
           multiplier: 2
-    publisher-confirm-type: simple
-    host: ${RABBIT_HOST:rabbit}
-    username: ${RABBIT_USER:learning}
-    password: ${RABBIT_PASSWORD}
   jackson:
     deserialization:
       fail-on-unknown-properties: false
 management:
   metrics:
+    tags:
+      application: ${spring.application.name}
     distribution:
       percentiles-histogram:
         http.server.requests: true
   endpoints:
     web:
       exposure:
-        include: health,info,prometheus,metrics
+        include: health,info,prometheus
   endpoint:
     health:
       probes:

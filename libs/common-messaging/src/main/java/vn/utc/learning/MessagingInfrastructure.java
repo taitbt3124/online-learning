@@ -1,30 +1,25 @@
 package vn.utc.learning;
 
+import java.util.ArrayList;
+import java.util.List;
 import org.springframework.amqp.core.*;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration
 class MessagingInfrastructure {
-    @Bean TopicExchange events() { return new TopicExchange("learning.events", true, false); }
-    private Queue workQueue(String name) {
-        return QueueBuilder.durable(name).deadLetterExchange("").deadLetterRoutingKey(name+".dlq").build();
-    }
-    @Bean Queue notificationQueue() { return workQueue("learning.notifications.v2"); }
-    @Bean Queue completionQueue() { return workQueue("learning.enrollment.completions.v2"); }
-    @Bean Declarables deadLetters() {
-        return new Declarables(new Queue("learning.notifications.v2.dlq",true),
-            new Queue("learning.enrollment.completions.v2.dlq",true));
-    }
-    @Bean Declarables notificationBindings(@Qualifier("notificationQueue") Queue notificationQueue,TopicExchange events) {
-        return new Declarables(
-            BindingBuilder.bind(notificationQueue).to(events).with("learning.enrolled"),
-            BindingBuilder.bind(notificationQueue).to(events).with("learning.cancelled"),
-            BindingBuilder.bind(notificationQueue).to(events).with("learning.result"),
-            BindingBuilder.bind(notificationQueue).to(events).with("learning.completed"));
-    }
-    @Bean Binding completionBinding(@Qualifier("completionQueue") Queue completionQueue,TopicExchange events) {
-        return BindingBuilder.bind(completionQueue).to(events).with("learning.completed");
+    @Bean TopicExchange events() { return new TopicExchange(EventTypes.EXCHANGE, true, false); }
+
+    /** Declares this service's queue, its dead-letter queue and the bindings listed in app.messaging.bindings. */
+    @Bean
+    @ConditionalOnProperty(name = "app.messaging.queue")
+    Declarables consumerQueue(TopicExchange events, @Value("${app.messaging.queue}") String name,
+        @Value("${app.messaging.bindings}") List<String> keys) {
+        var queue = QueueBuilder.durable(name).deadLetterExchange("").deadLetterRoutingKey(name + ".dlq").build();
+        var declarables = new ArrayList<Declarable>(List.of(queue, QueueBuilder.durable(name + ".dlq").build()));
+        keys.forEach(key -> declarables.add(BindingBuilder.bind(queue).to(events).with(key.strip())));
+        return new Declarables(declarables);
     }
 }
