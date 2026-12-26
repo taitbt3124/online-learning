@@ -47,10 +47,10 @@ Mã băm dưới đây là của nhánh `hoan-thien`. Tám commit đầu từng 
 1. **Xem lại việc nâng Spring Boot lên 4.1.4.** Trước đó đã chốt giữ 3.4.x, nhưng 3.x còn lỗ hổng `CRITICAL` chưa có bản vá. Lý do ở mục 27 của `docs/decisions.md`.
 2. **Merge PR #1.** CI chạy lại trên `main`, sau đó CD tự deploy vào `~/online-learning/.deploy`, web ở `127.0.0.1:9088`. Máy cần khoảng 3 GB RAM trống.
 3. **Theo dõi lần CD đầu tiên** ở tab Actions. Nếu lỗi ở bước SSH, kiểm tra năm secret `SSH_*`: đã thấy tên, chưa thử được giá trị.
-4. **Bật bảo vệ nhánh `main`** với check bắt buộc **CI passed** (cách làm trong `CONTRIBUTING.md`). Hiện chưa có, nên PR đỏ vẫn merge được.
+4. ~~Bật bảo vệ nhánh `main`~~: đã bật ngày 26/12/2026, bắt buộc **CI passed**, áp dụng cả với admin. PR #2 đang bị chặn đúng như dự kiến.
 5. **PR #2** chỉ để demo: không merge, đóng lại sau buổi demo.
 6. **Demo rollback**: Actions > CD > Run workflow, nhập SHA đang chạy, chọn **fault**.
-7. **Đổi `POSTGRES_PASSWORD` và `RABBIT_PASSWORD`** của stack phát triển. Chúng vẫn là giá trị mặc định cũ, đã công khai trong lịch sử repo. Bản deploy tự sinh mật khẩu riêng nên không bị ảnh hưởng.
+7. ~~Đổi `POSTGRES_PASSWORD` và `RABBIT_PASSWORD` của stack phát triển~~: đã đổi, mật khẩu cũ bị từ chối, dữ liệu giữ nguyên. Giá trị mới nằm trong `.env` (chỉ chủ file đọc được).
 8. Tùy chọn: đặt các package trên GHCR ở chế độ public nếu giảng viên cần xem.
 
 Secret cần có: `SSH_HOST`, `SSH_USER`, `SSH_PORT`, `SSH_PRIVATE_KEY`, `SSH_KNOWN_HOSTS` (đã tạo đủ). Không cần thêm secret nào khác.
@@ -62,7 +62,7 @@ Không xóa dữ liệu, volume hay image theo yêu cầu. Khi không cần nữ
 - Stack phát triển `online-learning` đang chạy, gồm cả log tập trung. Dừng bằng `docker compose --profile logs down` (giữ dữ liệu).
 - Volume `online-learning-deploytest_*`, image `deploytest-*` và thư mục `.deploy-test/`: từ lần thử deploy.
 - Index Elasticsearch `learning-2026.12.26`: log dạng cũ, không còn dùng.
-- Hai message hỏng trong `notification.events.dlq`.. Cách xóa ở `docs/runbook.md`.
+- Hai message hỏng của `dlq_demo.sh` nằm trong dữ liệu node RabbitMQ cũ (`rabbit@e1a11fbbf8c0`) trong volume, không còn hiện trong hàng đợi (mục 32 của `docs/decisions.md`).
 - `refs/original/`: lịch sử trước khi bỏ dòng ghi nguồn. Không push.
 - `.git/hooks/commit-msg`: tự lọc dòng ghi nguồn khỏi commit.
 

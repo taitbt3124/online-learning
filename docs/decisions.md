@@ -62,3 +62,10 @@ Mỗi mục ghi lựa chọn, lý do và hệ quả. "ĐC" là đề cương `04
 | 29 | Index `learning-logs-*`, dòng không phải JSON được đưa vào `message` | Trường `log` dạng chuỗi xung đột với `log.level` và làm Elasticsearch từ chối log | Index `learning-*` cũ trên máy phát triển được giữ nguyên, có thể xóa tay |
 | 30 | Cảnh báo xem trong Prometheus và Grafana, không gửi email hay chat | ĐC chỉ yêu cầu quan sát được sự cố, gửi ra ngoài cần thêm secret | Muốn nhận tin nhắn thì thêm Alertmanager |
 | 31 | EFK là profile `logs`, không bật mặc định | Cần thêm khoảng 2 GB RAM | Trên server bật bằng `COMPOSE_PROFILES=logs` trong `shared/.env` |
+
+## Hoàn tất
+
+| # | Quyết định | Lý do | Hệ quả |
+|---|---|---|---|
+| 32 | RabbitMQ có `hostname` cố định | RabbitMQ lưu dữ liệu theo tên node. Tên container đổi khi tạo lại, nên message đang chờ sẽ không còn hiện ra. Đã thử: message còn nguyên sau khi tạo lại container | Stack phát triển chuyển sang node mới; dữ liệu node cũ vẫn nằm trong volume |
+| 33 | `main` bắt buộc qua PR và check `CI passed`, áp dụng cả với admin; không bắt buộc người duyệt | ĐC 7.1 và 8: pipeline phải chặn được thay đổi lỗi. GitHub không cho tự duyệt PR của mình, repo chỉ có một người | Có thêm thành viên thì nên yêu cầu một lượt duyệt |

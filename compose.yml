@@ -54,6 +54,8 @@ services:
 
   rabbit:
     image: rabbitmq:3.13-management
+    # RabbitMQ stores its data under the node name, so a changing container id would hide the old queues.
+    hostname: rabbit
     restart: unless-stopped
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBIT_USER:-learning}
