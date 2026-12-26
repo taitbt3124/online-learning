@@ -56,6 +56,8 @@ jobs:
     timeout-minutes: 20
     strategy:
       fail-fast: false
+      # Six cold builds at once hit the request limit of Maven Central.
+      max-parallel: 3
       matrix:
         service: [user, course, enrollment, progress, assessment, notification]
     env:

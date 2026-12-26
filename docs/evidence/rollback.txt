@@ -1,0 +1,5 @@
+[2026-12-26T20:18:57Z] deploy v2 (current: v1, demo fault: readiness)
+[2026-12-26T20:21:00Z] FAILED v2: health check or smoke test
+enrollment-1  | 2026-12-26T20:19:22.605Z level=ERROR service=enrollment correlation=none vn.utc.learning.DemoFault - DEMO_FAULT=readiness: this instance refuses traffic on purpose
+Business smoke checks passed.
+[2026-12-26T20:22:09Z] ROLLED BACK to v1

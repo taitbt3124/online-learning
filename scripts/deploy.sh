@@ -14,6 +14,8 @@ root=${DEPLOY_ROOT:-$(dirname "$(dirname "$release")")}
 export IMAGE_PREFIX=${IMAGE_PREFIX:?Set IMAGE_PREFIX, for example ghcr.io/owner/online-learning}
 export COMPOSE_PROJECT_NAME=${COMPOSE_PROJECT_NAME:-online-learning-prod}
 fault=${DEMO_FAULT:-}
+# A normal start takes under a minute; the demo fault does not need the full waiting time.
+wait=${WAIT_TIMEOUT:-$([[ -n "$fault" ]] && echo 120 || echo 240)}
 services=(user course enrollment progress assessment notification)
 log() { echo "[$(date -u +%FT%TZ)] $*" | tee -a "$root/history.log"; }
 
@@ -33,7 +35,7 @@ start() {
   ln -sfn "releases/$1" "$root/live"
   cd "$root/live" || return 1
   export IMAGE_TAG=$1 DEMO_FAULT=$2
-  docker compose up -d --no-build --remove-orphans --wait --wait-timeout "${WAIT_TIMEOUT:-240}" || return 1
+  docker compose up -d --no-build --remove-orphans --wait --wait-timeout "$wait" || return 1
   # Mounted files change without a container change, so Nginx and Prometheus are told to read them again.
   docker compose up -d --no-build --no-deps --force-recreate --wait --wait-timeout 120 gateway prometheus grafana || return 1
   python3 scripts/smoke.py
