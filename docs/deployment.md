@@ -33,6 +33,8 @@ Không cần secret cho GHCR: workflow dùng token tạm của GitHub. Không c�
 
 Bản deploy dùng project Compose `online-learning-prod`, tách biệt volume với stack phát triển. Cổng: web 9088, Grafana 9300, Prometheus 9390, Kibana 9561, RabbitMQ 9672, đều trên `127.0.0.1`. Đổi cổng trong `shared/.env`.
 
+Log tập trung không bật sẵn vì cần thêm khoảng 2 GB RAM. Để bật: thêm `COMPOSE_PROFILES=logs` vào `shared/.env`, deploy lại, rồi chạy `bash scripts/logs-setup.sh` trong `live`.
+
 Xem từ máy cá nhân:
 
 ```bash

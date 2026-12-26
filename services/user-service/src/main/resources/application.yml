@@ -25,6 +25,8 @@ spring:
       mode: always
       schema-locations: classpath:schema-${app.role}.sql
   jackson:
+    # Keep the lenient reading rules of Jackson 2, for example a missing number is 0.
+    use-jackson2-defaults: true
     deserialization:
       fail-on-unknown-properties: false
 management:

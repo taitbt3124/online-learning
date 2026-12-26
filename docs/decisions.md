@@ -9,6 +9,7 @@ Mỗi mục ghi lựa chọn, lý do và hệ quả. "ĐC" là đề cương `04
 | 1 | Monorepo | Một nhóm nhỏ, sáu service dùng chung hợp đồng event và thư viện. Một PR đổi được cả bên phát lẫn bên nhận | Mỗi lần CI build cả sáu image |
 | 2 | Nginx làm gateway | ĐC cho phép. Nhẹ hơn Spring Cloud Gateway, không cần thêm một service Java | Gateway không kiểm tra JWT; từng service tự kiểm tra |
 | 3 | Mọi cổng Compose chỉ bind `127.0.0.1` | Yêu cầu của chủ dự án. Docker mở cổng vượt qua `ufw`, nên bind loopback là cách chắc chắn | Muốn xem từ ngoài cần SSH tunnel hoặc reverse proxy có TLS trên host |
+| 27 | Nâng Spring Boot 3.4.5 lên 4.1.4, Gradle 8.14, Testcontainers 2. **Khác với lựa chọn "giữ 3.4.x" trước đó** | Trivy thấy lỗi `CRITICAL` trong Tomcat, Spring Security và Spring MVC. Ba lỗi của Spring MVC chỉ được vá ở Spring 7, nên không bản 3.x nào qua được bước quét của CI. TK cũng ghi Boot 4.1.x | Nằm trong một commit riêng. Muốn quay lại 3.x phải thêm danh sách bỏ qua cho Trivy |
 
 ## Xác thực và phân quyền
 
@@ -52,3 +53,12 @@ Mỗi mục ghi lựa chọn, lý do và hệ quả. "ĐC" là đề cương `04
 | 24 | Script Python thay cho Postman | Đã chốt với chủ dự án. Chạy được trong CI và sau deploy | Không có collection để bấm tay |
 | 25 | Integration test dùng PostgreSQL và RabbitMQ thật qua Testcontainers | Khóa, `ON CONFLICT` và DLQ không giả lập đúng được | Cần Docker khi chạy test |
 | 26 | Checkstyle chỉ bật luật bắt lỗi, không ép định dạng | Tránh commit sửa định dạng hàng loạt | Kiểu trình bày do người review giữ |
+
+## Giám sát và log
+
+| # | Quyết định | Lý do | Hệ quả |
+|---|---|---|---|
+| 28 | Log JSON (ECS) ghi ra file, Fluent Bit đọc; console vẫn dạng chữ | Stack trace nằm gọn trong một bản ghi, `docker compose logs` vẫn dễ đọc | Log được ghi hai nơi, mỗi service tối đa 100 MB |
+| 29 | Index `learning-logs-*`, dòng không phải JSON được đưa vào `message` | Trường `log` dạng chuỗi xung đột với `log.level` và làm Elasticsearch từ chối log | Index `learning-*` cũ trên máy phát triển được giữ nguyên, có thể xóa tay |
+| 30 | Cảnh báo xem trong Prometheus và Grafana, không gửi email hay chat | ĐC chỉ yêu cầu quan sát được sự cố, gửi ra ngoài cần thêm secret | Muốn nhận tin nhắn thì thêm Alertmanager |
+| 31 | EFK là profile `logs`, không bật mặc định | Cần thêm khoảng 2 GB RAM | Trên server bật bằng `COMPOSE_PROFILES=logs` trong `shared/.env` |

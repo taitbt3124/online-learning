@@ -4,7 +4,7 @@
 
 Sáu microservice quản lý khóa học, ghi danh, tiến độ, bài kiểm tra và thông báo, kèm quy trình DevOps đầy đủ: CI/CD bằng GitHub Actions, image trên GHCR, triển khai và rollback qua SSH, giám sát bằng Prometheus và Grafana, log tập trung bằng Fluent Bit, Elasticsearch và Kibana.
 
-Công nghệ: Java 21, Spring Boot 3.4, Gradle, PostgreSQL 16, RabbitMQ 3.13, Nginx, Docker Compose.
+Công nghệ: Java 21, Spring Boot 4.1, Gradle, PostgreSQL 16, RabbitMQ 3.13, Nginx, Docker Compose.
 
 ## Chạy trên máy
 

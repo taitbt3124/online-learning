@@ -11,10 +11,11 @@ from client import COURSE, new_user
 
 
 def search(correlation):
-    query = {"size": 200, "sort": ["@timestamp"], "query": {"term": {"correlationId": correlation}}}
+    query = {"size": 200, "sort": ["@timestamp"], "query": {"term": {"correlationId": correlation}},
+             "_source": False, "fields": ["@timestamp", "service.name", "log.level", "message"]}
     out = subprocess.run(["docker", "compose", "exec", "-T", "elasticsearch", "curl", "-fsS", "-H", "content-type: application/json",
                           "http://127.0.0.1:9200/learning-logs-*/_search", "-d", json.dumps(query)], capture_output=True, text=True, check=True)
-    return [hit["_source"] for hit in json.loads(out.stdout)["hits"]["hits"]]
+    return [{name: values[0] for name, values in hit["fields"].items()} for hit in json.loads(out.stdout)["hits"]["hits"]]
 
 
 expected = set()

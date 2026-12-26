@@ -1,7 +1,7 @@
 package vn.utc.learning;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
@@ -31,7 +31,7 @@ public class OutboxWriter {
         try {
             db.update("INSERT INTO outbox(id, type, routing_key, payload, correlation_id) VALUES (?,?,?,?,?)",
                 id, type, type, json.writeValueAsString(envelope), correlation);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Cannot serialise event " + type, e);
         }
         return id;

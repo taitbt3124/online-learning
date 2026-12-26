@@ -32,7 +32,7 @@ class CourseIT extends IntegrationTest {
     private final UUID teacher = UUID.randomUUID();
 
     private UUID id(ResultActions result) throws Exception { return UUID.fromString(body(result
-        .andExpect(status().isCreated())).get("id").asText()); }
+        .andExpect(status().isCreated())).get("id").asString()); }
     private UUID course() throws Exception { return id(send(post("/api/v1/courses"), "INSTRUCTOR", teacher, Map.of("title", "Khóa"))); }
     private UUID chapter(UUID course) throws Exception {
         return id(send(post("/api/v1/courses/" + course + "/chapters"), "INSTRUCTOR", teacher, Map.of("title", "Chương", "position", 0)));
@@ -83,8 +83,8 @@ class CourseIT extends IntegrationTest {
     @Test void onlyEnrolledLearnersReadLessons() throws Exception {
         UUID course = course();
         var lesson = body(lesson(chapter(course), teacher, "a.pdf", PDF));
-        String path = "/api/v1/lessons/" + lesson.get("id").asText();
-        String material = lesson.at("/materials/0/id").asText();
+        String path = "/api/v1/lessons/" + lesson.get("id").asString();
+        String material = lesson.at("/materials/0/id").asString();
         UUID student = UUID.randomUUID();
         send(get(path), "STUDENT", student, null).andExpect(status().isForbidden());
         send(get(path), "INSTRUCTOR", UUID.randomUUID(), null).andExpect(status().isForbidden());
@@ -92,7 +92,7 @@ class CourseIT extends IntegrationTest {
         send(get("/api/v1/courses/" + course), "STUDENT", student, null).andExpect(status().isForbidden());
         publish("enrollment.created", Map.of("studentId", student, "courseId", course, "version", 1));
         await().untilAsserted(() -> send(get(path), "STUDENT", student, null).andExpect(status().isOk()));
-        String url = body(send(get("/api/v1/materials/" + material + "/url"), "STUDENT", student, null)).get("url").asText();
+        String url = body(send(get("/api/v1/materials/" + material + "/url"), "STUDENT", student, null)).get("url").asString();
         mvc.perform(get(URI.create(url))).andExpect(status().isOk()).andExpect(content().bytes(PDF))
             .andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.startsWith("inline")));
         mvc.perform(get(URI.create(url)).header("Range", "bytes=0-3")).andExpect(status().isPartialContent())
@@ -105,7 +105,7 @@ class CourseIT extends IntegrationTest {
     @Test void deletesADraftWithItsFiles() throws Exception {
         UUID course = course();
         var lesson = body(lesson(chapter(course), teacher, "a.pdf", PDF));
-        Path file = Path.of("build/test-materials", lesson.at("/materials/0/id").asText());
+        Path file = Path.of("build/test-materials", lesson.at("/materials/0/id").asString());
         assertEquals(PDF.length, Files.size(file));
         send(delete("/api/v1/courses/" + course), "INSTRUCTOR", teacher, null).andExpect(status().isNoContent());
         assertFalse(Files.exists(file));

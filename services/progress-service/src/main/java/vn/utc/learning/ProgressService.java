@@ -107,7 +107,7 @@ class ProgressProjection implements EventHandler {
         UUID instructor = event.uuid("instructorId");
         for (var lesson : event.payload().withArray("lessonIds")) {
             db.update("INSERT INTO course_lessons(lesson_id,course_id,instructor_id) VALUES (?,?,?) ON CONFLICT DO NOTHING",
-                UUID.fromString(lesson.asText()), course, instructor);
+                UUID.fromString(lesson.asString()), course, instructor);
         }
     }
 }

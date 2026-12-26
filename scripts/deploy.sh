@@ -31,11 +31,11 @@ start() {
   ln -sfn "$root/shared/.env" "$dir/.env"
   # Compose sees one fixed path, so a new release does not recreate PostgreSQL and RabbitMQ.
   ln -sfn "releases/$1" "$root/live"
-  cd "$root/live"
+  cd "$root/live" || return 1
   export IMAGE_TAG=$1 DEMO_FAULT=$2
   docker compose up -d --no-build --remove-orphans --wait --wait-timeout "${WAIT_TIMEOUT:-240}" || return 1
   # Mounted files change without a container change, so Nginx and Prometheus are told to read them again.
-  docker compose up -d --no-build --no-deps --force-recreate --wait gateway prometheus grafana || return 1
+  docker compose up -d --no-build --no-deps --force-recreate --wait --wait-timeout 120 gateway prometheus grafana || return 1
   python3 scripts/smoke.py
 }
 

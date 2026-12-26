@@ -1,6 +1,6 @@
 plugins {
     java
-    id("org.springframework.boot") version "3.4.5" apply false
+    id("org.springframework.boot") version "4.1.4" apply false
     id("io.spring.dependency-management") version "1.1.7" apply false
 }
 
@@ -16,8 +16,9 @@ subprojects {
         toolchain.languageVersion.set(JavaLanguageVersion.of(21))
     }
     extensions.configure<io.spring.gradle.dependencymanagement.dsl.DependencyManagementExtension> {
-        imports { mavenBom("org.springframework.boot:spring-boot-dependencies:3.4.5") }
+        imports { mavenBom("org.springframework.boot:spring-boot-dependencies:4.1.4") }
     }
+    dependencies { add("testRuntimeOnly", "org.junit.platform:junit-platform-launcher") }
     tasks.withType<JavaCompile>().configureEach {
         options.compilerArgs.add("-parameters")
         // Files hold several package-private classes; incremental builds lose them after a rename.
@@ -49,8 +50,8 @@ configure(subprojects.filter { it.path.startsWith(":services:") }) {
     configurations[integration.implementationConfigurationName].extendsFrom(configurations["testImplementation"])
     configurations[integration.runtimeOnlyConfigurationName].extendsFrom(configurations["testRuntimeOnly"])
     dependencies {
-        add("testImplementation", "org.springframework.boot:spring-boot-starter-test")
-        add("testImplementation", "org.springframework.security:spring-security-test")
+        add("testImplementation", "org.springframework.boot:spring-boot-starter-webmvc-test")
+        add("testImplementation", "org.springframework.boot:spring-boot-starter-security-test")
         add(integration.implementationConfigurationName, project(":libs:test-support"))
     }
     tasks.register<Test>("integrationTest") {
@@ -59,8 +60,6 @@ configure(subprojects.filter { it.path.startsWith(":services:") }) {
         testClassesDirs = integration.output.classesDirs
         classpath = integration.runtimeClasspath
         shouldRunAfter("test")
-        // Docker Engine 29 refuses the old API version that this Testcontainers release asks for.
-        systemProperty("api.version", "1.44")
     }
 }
 

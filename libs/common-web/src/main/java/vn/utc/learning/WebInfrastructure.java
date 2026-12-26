@@ -41,7 +41,7 @@ class WebInfrastructure {
         if (id != null) request.getHeaders().set(CorrelationFilter.HEADER, id);
         if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes) {
             String auth = attributes.getRequest().getHeader(HttpHeaders.AUTHORIZATION);
-            if (auth != null && !request.getHeaders().containsKey(HttpHeaders.AUTHORIZATION)) {
+            if (auth != null && !request.getHeaders().containsHeader(HttpHeaders.AUTHORIZATION)) {
                 request.getHeaders().set(HttpHeaders.AUTHORIZATION, auth);
             }
         }

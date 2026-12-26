@@ -106,7 +106,7 @@ class OutboxRelay {
         var correlation = new CorrelationData(row.id().toString());
         rabbit.send(EventTypes.EXCHANGE, row.key(), message, correlation);
         var confirm = correlation.getFuture().get(5, TimeUnit.SECONDS);
-        if (!confirm.isAck()) throw new IllegalStateException("Broker nacked event: " + confirm.getReason());
+        if (!confirm.ack()) throw new IllegalStateException("Broker nacked event: " + confirm.reason());
         if (correlation.getReturned() != null) {
             throw new IllegalStateException("No queue bound for routing key " + row.key());
         }

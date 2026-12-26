@@ -8,7 +8,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -38,7 +38,7 @@ class AssessmentIT extends IntegrationTest {
     }
 
     private ResultActions submit(JsonNode quiz, UUID user, UUID key, Object answers, Object essays) throws Exception {
-        return send(post("/api/v1/quizzes/" + quiz.get("id").asText() + "/submissions").header("Idempotency-Key", key), "STUDENT", user,
+        return send(post("/api/v1/quizzes/" + quiz.get("id").asString() + "/submissions").header("Idempotency-Key", key), "STUDENT", user,
             Map.of("answers", answers, "essays", essays));
     }
 
@@ -56,10 +56,10 @@ class AssessmentIT extends IntegrationTest {
 
     @Test void essaysAreGradedByTheOwnerAndCanBeRegraded() throws Exception {
         var quiz = quiz(MCQ, ESSAY);
-        String question = quiz.at("/questions/1/id").asText();
+        String question = quiz.at("/questions/1/id").asString();
         var sent = body(submit(quiz, student, UUID.randomUUID(), Arrays.asList(1, null), Map.of(question, "Bài làm"))
             .andExpect(status().isCreated()).andExpect(jsonPath("$.status").value("PENDING_GRADING")));
-        String path = "/api/v1/submissions/" + sent.get("id").asText();
+        String path = "/api/v1/submissions/" + sent.get("id").asString();
         send(put(path + "/grade"), "INSTRUCTOR", UUID.randomUUID(), grade(question, 80)).andExpect(status().isForbidden());
         send(put(path + "/grade"), "INSTRUCTOR", teacher, grade(question, 101)).andExpect(status().isBadRequest());
         send(put(path + "/grade"), "INSTRUCTOR", teacher, Map.of("grades", List.of())).andExpect(status().isBadRequest());
@@ -68,7 +68,8 @@ class AssessmentIT extends IntegrationTest {
         send(get(path), "STUDENT", student, null).andExpect(jsonPath("$.essays[0].score").value(100));
         send(get(path), "STUDENT", UUID.randomUUID(), null).andExpect(status().isForbidden());
         assertEquals(1, count("outbox WHERE type='assessment.submitted' AND payload LIKE ?", "%" + student + "%"));
-        send(get("/api/v1/quizzes/" + quiz.get("id").asText() + "/stats"), "INSTRUCTOR", teacher, null).andExpect(jsonPath("$.average").value(50.0));
+        send(get("/api/v1/quizzes/" + quiz.get("id").asString() + "/stats"), "INSTRUCTOR", teacher, null)
+            .andExpect(jsonPath("$.average").value(50.0));
     }
 
     private static Map<String, Object> grade(String question, int score) {

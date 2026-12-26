@@ -36,10 +36,12 @@ spring:
         default-requeue-rejected: false
         retry:
           enabled: true
-          max-attempts: 3
+          max-retries: 2
           initial-interval: 1s
           multiplier: 2
   jackson:
+    # Keep the lenient reading rules of Jackson 2, for example a missing number is 0.
+    use-jackson2-defaults: true
     deserialization:
       fail-on-unknown-properties: false
 management:

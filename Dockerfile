@@ -1,5 +1,5 @@
 # Build context is the repository root. Pass SERVICE=user|course|enrollment|progress|assessment|notification.
-FROM gradle:8.13-jdk21 AS build
+FROM gradle:8.14-jdk21 AS build
 ARG SERVICE
 WORKDIR /src
 COPY settings.gradle.kts build.gradle.kts gradle.properties ./
