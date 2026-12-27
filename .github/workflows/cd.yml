@@ -21,6 +21,11 @@ concurrency:
   group: production
   cancel-in-progress: false
 
+# An explicit bash turns on pipefail: without it "command | tee" hides the failure of the command.
+defaults:
+  run:
+    shell: bash
+
 jobs:
   publish:
     if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'

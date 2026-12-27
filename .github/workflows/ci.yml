@@ -10,6 +10,11 @@ concurrency:
   # A newer push replaces a running PR check; runs on main always finish because CD uses their images.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# An explicit bash turns on pipefail: without it "command | tee" hides the failure of the command.
+defaults:
+  run:
+    shell: bash
+
 jobs:
   build:
     name: Build, unit and integration tests, Checkstyle
