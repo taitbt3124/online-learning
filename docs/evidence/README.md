@@ -6,6 +6,8 @@ Thu ngày 26 và 27/12/2026. Các mục CI và CD chạy trên GitHub Actions, p
 |---|---|---|
 | CI đạt | [PR #1](https://github.com/taitbt3124/online-learning/pull/1), [lần chạy](https://github.com/taitbt3124/online-learning/actions/runs/52003565574) | Build, test, quét image và e2e đều xanh |
 | CI chặn lỗi | [PR #2](https://github.com/taitbt3124/online-learning/pull/2), [lần chạy](https://github.com/taitbt3124/online-learning/actions/runs/52004731142) | Job Build đỏ vì một test cố ý sai |
+| Test report | [test-report.md](test-report.md) | 154 test đạt, kèm độ phủ từng module |
+| Quét bảo mật | [trivy.txt](trivy.txt) | Sáu image không có `CRITICAL`, còn `HIGH` từ image nền |
 | Nghiệp vụ và phân quyền | [e2e.txt](e2e.txt) | 4 script đạt, 129 kiểm tra phân quyền |
 | Giao diện web | [web-quiz.png](web-quiz.png), [web-giang-vien.png](web-giang-vien.png) | `scripts/ui_check.py` đạt với ba vai trò |
 | Metrics | [grafana-overview.png](grafana-overview.png), [grafana-service.png](grafana-service.png), [load.txt](load.txt) | Biểu đồ đổi theo tải |
