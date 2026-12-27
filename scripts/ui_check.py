@@ -82,6 +82,9 @@ def student(browser):
     page.screenshot(path=f"{out}/student-quiz.png")
     time.sleep(1)
     visit_menu(page, "student")
+    page.click("#logout")
+    expect(page.locator("input[name=email]")).to_be_visible()
+    expect(page.locator("#logout")).to_be_hidden()
 
 
 def instructor(browser):

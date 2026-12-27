@@ -1,6 +1,7 @@
 const view = document.querySelector('#view');
 const nav = document.querySelector('#navigation');
 const identity = document.querySelector('#identity');
+const logoutButton = document.querySelector('#logout');
 let current = null, renderVersion = 0, pendingMessage = '';
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, c => ({
   '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
@@ -142,6 +143,7 @@ function menu(path) {
     `<a href="#${id}" class="${path === id ? 'active' : ''}" ${path === id ? 'aria-current="page"' : ''}>${icon(icons[id] ? id : 'profile')}<span>${label}</span></a>`).join('');
   const name = current?.fullName || 'Đăng nhập';
   identity.href = current ? '#profile' : '#login';
+  logoutButton.hidden = !current;
   identity.innerHTML = `<span class="avatar">${e(name.trim().charAt(0).toUpperCase())}</span>
     <span class="identity-text"><strong>${e(name)}</strong><small>${e(roleNames[current?.role] || 'Khách')}</small></span>`;
 }
@@ -446,6 +448,7 @@ const actions = {
     await api('auth/logout',{refreshToken});
   }
 };
+logoutButton.onclick = () => actions.logout().catch(err => notice(err.message,true));
 view.addEventListener('click', async event => {
   const button = event.target.closest('button[data-action]');
   if (!button) return;
