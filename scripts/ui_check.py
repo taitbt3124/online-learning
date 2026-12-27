@@ -107,6 +107,95 @@ def instructor(browser):
     visit_menu(page, "instructor")
 
 
+def essay_quiz(browser):
+    """The instructor builds a quiz with three questions, a student takes it, the instructor grades the essay."""
+    name = f"Khóa quiz {uuid.uuid4().hex[:6]}"
+    teacher = session(browser, "quiz-instructor")
+    login(teacher, "instructor@demo.local", demo)
+    go(teacher, "create-course")
+    teacher.fill("input[name=title]", name)
+    teacher.click("main form button")
+    teacher.fill("#add-chapter input[name=title]", "Chương 1")
+    teacher.click("#add-chapter button")
+    teacher.fill("#add-lesson input[name=title]", "Bài 1")
+    teacher.fill("#add-lesson textarea", "Nội dung bài học")
+    teacher.set_input_files("#add-lesson input[type=file]", {"name": "bai-1.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4\n%%EOF\n"})
+    teacher.click("#add-lesson button")
+    expect(teacher.locator("[data-action=delete-lesson]")).to_have_count(1)
+    teacher.click("[data-action=publish]")
+    expect(teacher.locator("main h1")).to_have_text("Khóa tôi dạy")
+    time.sleep(1.5)  # Assessment learns about the course from an event
+
+    go(teacher, "create-quiz")
+    teacher.select_option("select[name=courseId]", label=name)
+    course = teacher.input_value("select[name=courseId]")
+    teacher.fill("input[name=title]", "Quiz ba câu")
+    first, second = teacher.locator(".question").nth(0), teacher.locator(".question").nth(1)
+    expect(first.locator(".option")).to_have_count(4)
+    first.locator("[name=question]").fill("Lệnh nào liệt kê container?")
+    for index, text in enumerate(["docker images", "docker ps", "docker pull", "docker ps"]):
+        first.locator("[name=option]").nth(index).fill(text)
+    first.locator("[type=radio]").nth(1).check()
+    teacher.click("text=Lưu quiz")
+    expect(teacher.locator("#feedback")).to_contain_text("Câu 1: các lựa chọn phải khác nhau")
+    first.locator("[name=option]").nth(3).fill("docker rm")
+    first.locator("[data-add-option]").click()
+    first.locator("[name=option]").nth(4).fill("docker logs")
+    teacher.click("[data-add-question=MCQ]")
+    second.locator("[name=question]").fill("CI là viết tắt của gì?")
+    second.locator("[data-remove='.option']").nth(3).click()
+    second.locator("[data-remove='.option']").nth(2).click()
+    expect(second.locator("[data-remove='.option']").first).to_be_disabled()
+    second.locator("[name=option]").nth(0).fill("Continuous Integration")
+    second.locator("[name=option]").nth(1).fill("Container Image")
+    teacher.click("text=Lưu quiz")
+    expect(teacher.locator("main h1")).to_have_text("Tạo bài kiểm tra")  # no correct answer marked yet
+    second.locator("[type=radio]").nth(0).check()
+    teacher.click("[data-add-question=ESSAY]")
+    teacher.click("[data-add-question=ESSAY]")
+    teacher.locator(".question").nth(2).locator("[data-remove='.question']").click()
+    expect(teacher.locator(".question legend")).to_have_text(["Câu 1 · Trắc nghiệm", "Câu 2 · Trắc nghiệm", "Câu 3 · Tự luận"])
+    teacher.locator(".question").nth(2).locator("[name=question]").fill("Trình bày quy trình CI/CD.")
+    teacher.screenshot(path=f"{out}/quiz-create.png", full_page=True)
+    teacher.click("text=Lưu quiz")
+    expect(teacher.locator("main h1")).to_have_text("Khóa tôi dạy")
+
+    learner = session(browser, "quiz-student")
+    go(learner, "register")
+    learner.fill("input[name=fullName]", "Học viên làm quiz")
+    learner.fill("input[name=email]", f"ui-{uuid.uuid4().hex[:8]}@example.com")
+    learner.fill("input[name=password]", "mat-khau-thu-1")
+    learner.click("main form button")
+    expect(learner.locator("#navigation a").nth(2)).to_be_visible()
+    go(learner, f"course/{course}")
+    learner.click("[data-action=enroll]")
+    expect(learner.locator("main h1")).to_have_text("Khóa của tôi")
+    time.sleep(1.5)
+    go(learner, f"course/{course}")
+    learner.click("text=Quiz ba câu")
+    expect(learner.locator("main h1")).to_have_text("Quiz ba câu")
+    expect(learner.locator("fieldset").nth(0).locator(".choice")).to_have_count(5)
+    learner.locator("fieldset").nth(0).locator("[type=radio]").nth(1).check()
+    learner.locator("fieldset").nth(1).locator("[type=radio]").nth(1).check()
+    learner.fill("textarea", "Commit, build, test, đóng gói rồi triển khai.")
+    learner.screenshot(path=f"{out}/quiz-take.png", full_page=True)
+    learner.click("main form button")
+    expect(learner.locator("#quiz-result")).to_contain_text("chờ chấm tự luận")
+
+    go(teacher, "grading")
+    teacher.locator("main .card", has_text="Học viên làm quiz").filter(has_text="Quiz ba câu").last.locator("a").click()
+    expect(teacher.locator("main")).to_contain_text("Học viên làm quiz · Quiz ba câu")
+    teacher.fill("input[name=score0]", "80")
+    teacher.fill("textarea[name=feedback0]", "Rõ ràng, cần thêm ví dụ.")
+    teacher.screenshot(path=f"{out}/quiz-grade.png", full_page=True)
+    teacher.click("main form button")
+    expect(teacher.locator("main h1")).to_have_text("Chấm bài")
+    go(learner, "results")
+    expect(learner.locator("main")).to_contain_text("60 điểm")  # (100 + 0 + 80) / 3
+    learner.click("text=Xem bài tự luận và nhận xét")
+    expect(learner.locator("main")).to_contain_text("Rõ ràng, cần thêm ví dụ.")
+
+
 def admin(browser):
     page = session(browser, "admin")
     login(page, os.environ["ADMIN_EMAIL"], os.environ["ADMIN_PASSWORD"])
@@ -116,7 +205,7 @@ def admin(browser):
 failed = False
 with sync_playwright() as playwright:
     chromium = playwright.chromium.launch()
-    for flow in (student, instructor, admin):
+    for flow in (student, instructor, essay_quiz, admin):
         try:
             flow(chromium)
             print("PASS", flow.__name__)

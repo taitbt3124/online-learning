@@ -32,9 +32,9 @@ Mã băm dưới đây là của nhánh `hoan-thien`. Tám commit đầu từng 
 
 | Việc | Kết quả |
 |---|---|
-| `./gradlew build integrationTest` | 160 test đạt (`docs/evidence/test-report.md`) |
+| `./gradlew build integrationTest` | 162 test đạt (`docs/evidence/test-report.md`) |
 | `scripts/verify.sh` trên stack đang có dữ liệu cũ | Đạt, gồm 129 kiểm tra phân quyền |
-| `scripts/ui_check.py` (trình duyệt headless, ba vai trò) | Đạt |
+| `scripts/ui_check.py` (trình duyệt headless, ba vai trò; tạo quiz nhiều lựa chọn, làm bài, chấm tự luận) | Đạt |
 | `dlq_demo.sh`, `trace.py`, `chaos.sh`, `load.py` | Đạt |
 | Trivy trên sáu image | Không có `CRITICAL`. Còn 11 `HIGH`, đều từ image nền `eclipse-temurin`, hết khi image nền được cập nhật |
 | `deploy.sh` từ môi trường trống, nâng bản, rollback tay, rollback tự động | Đạt, chạy tại chỗ với project Compose thử nghiệm |

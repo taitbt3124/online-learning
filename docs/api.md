@@ -55,7 +55,7 @@ Tài liệu: PDF, PPT, PPTX, MP4, WebM, tối đa 100 MB mỗi tệp.
 
 | API | Quyền | Ghi chú |
 |---|---|---|
-| `POST /quizzes` | Chủ khóa | `questions: [{question, type: MCQ hoặc ESSAY, options, correctIndex}]` |
+| `POST /quizzes` | Chủ khóa | `questions: [{question, type: MCQ hoặc ESSAY, options, correctIndex}]`, trắc nghiệm có 2 đến 10 lựa chọn, một đáp án đúng |
 | `GET /quizzes?courseId=`, `GET /quizzes/{id}` | Đã ghi danh, chủ khóa, A | Không kèm đáp án đúng |
 | `POST /quizzes/{id}/submissions` | S | Header `Idempotency-Key` (UUID), `{answers: [0, null], essays: {questionId: "..."}}` |
 | `GET /submissions/me` | S | |

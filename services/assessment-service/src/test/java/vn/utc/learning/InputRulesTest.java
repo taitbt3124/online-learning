@@ -17,4 +17,11 @@ class InputRulesTest {
         assertThrows(ResponseStatusException.class, () -> ApiSupport.options(List.of("A"," a ")));
         assertThrows(ResponseStatusException.class, () -> ApiSupport.options(List.of("A")));
     }
+    @Test void acceptsUpToTenChoices() {
+        var ten = java.util.stream.IntStream.range(0, 10).mapToObj(i -> "Lựa chọn " + i).toList();
+        assertEquals(ten, ApiSupport.options(ten));
+        var eleven = new java.util.ArrayList<>(ten);
+        eleven.add("Thừa");
+        assertThrows(ResponseStatusException.class, () -> ApiSupport.options(eleven));
+    }
 }
