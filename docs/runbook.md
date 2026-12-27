@@ -54,7 +54,7 @@ Cảnh báo `OutboxStuck`.
 docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d coursedb -c "select type, attempts, last_error, next_attempt_at from outbox where sent_at is null limit 10"'
 ```
 
-`No queue bound`: service nhận chưa từng chạy, khởi động nó. Lỗi kết nối: kiểm tra RabbitMQ. Relay tự gửi lại, không cần sửa bảng.
+`No queue bound`: queue hoặc binding đã bị xóa, khởi động lại một service bất kỳ để tạo lại. Lỗi kết nối: kiểm tra RabbitMQ. Relay tự gửi lại, không cần sửa bảng.
 
 ## Đăng nhập
 

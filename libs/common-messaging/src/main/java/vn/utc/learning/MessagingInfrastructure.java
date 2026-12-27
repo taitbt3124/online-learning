@@ -2,28 +2,40 @@ package vn.utc.learning;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import org.springframework.amqp.core.BindingBuilder;
 import org.springframework.amqp.core.Declarable;
 import org.springframework.amqp.core.Declarables;
 import org.springframework.amqp.core.QueueBuilder;
 import org.springframework.amqp.core.TopicExchange;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration
 class MessagingInfrastructure {
-    @Bean TopicExchange events() { return new TopicExchange(EventTypes.EXCHANGE, true, false); }
+    /** Which queue receives which events (docs/events.md). */
+    static final Map<String, List<String>> QUEUES = Map.of(
+        "course.events", List.of(EventTypes.ENROLLMENT_CREATED, EventTypes.ENROLLMENT_CANCELLED),
+        "enrollment.events", List.of(EventTypes.COURSE_PUBLISHED, EventTypes.COURSE_COMPLETED),
+        "progress.events", List.of(EventTypes.COURSE_PUBLISHED, EventTypes.ENROLLMENT_CREATED, EventTypes.ENROLLMENT_CANCELLED),
+        "assessment.events", List.of(EventTypes.COURSE_PUBLISHED, EventTypes.ENROLLMENT_CREATED, EventTypes.ENROLLMENT_CANCELLED),
+        "notification.events", List.of(EventTypes.COURSE_PUBLISHED, EventTypes.ENROLLMENT_CREATED, EventTypes.ENROLLMENT_CANCELLED,
+            EventTypes.COURSE_COMPLETED, EventTypes.ASSESSMENT_SUBMITTED, EventTypes.ASSESSMENT_GRADED));
 
-    /** Declares this service's queue, its dead-letter queue and the bindings listed in app.messaging.bindings. */
+    /**
+     * Every service declares every queue, not only its own. RabbitMQ confirms an event as soon as one queue takes it,
+     * so on a new broker a service that starts later would otherwise miss events sent before its queue existed.
+     */
     @Bean
-    @ConditionalOnProperty(name = "app.messaging.queue")
-    Declarables consumerQueue(TopicExchange events, @Value("${app.messaging.queue}") String name,
-        @Value("${app.messaging.bindings}") List<String> keys) {
-        var queue = QueueBuilder.durable(name).deadLetterExchange("").deadLetterRoutingKey(name + ".dlq").build();
-        var declarables = new ArrayList<Declarable>(List.of(queue, QueueBuilder.durable(name + ".dlq").build()));
-        keys.forEach(key -> declarables.add(BindingBuilder.bind(queue).to(events).with(key.strip())));
+    Declarables eventTopology() {
+        var events = new TopicExchange(EventTypes.EXCHANGE, true, false);
+        var declarables = new ArrayList<Declarable>(List.of(events));
+        QUEUES.forEach((name, keys) -> {
+            var queue = QueueBuilder.durable(name).deadLetterExchange("").deadLetterRoutingKey(name + ".dlq").build();
+            declarables.add(queue);
+            declarables.add(QueueBuilder.durable(name + ".dlq").build());
+            keys.forEach(key -> declarables.add(BindingBuilder.bind(queue).to(events).with(key)));
+        });
         return new Declarables(declarables);
     }
 }

@@ -15,6 +15,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -62,6 +63,16 @@ class CourseIT extends IntegrationTest {
         assertEquals(1, count("outbox WHERE type='course.published' AND payload LIKE ?", "%" + course + "%"));
         await().untilAsserted(() -> assertEquals(1, count("outbox WHERE sent_at IS NOT NULL AND payload LIKE ?", "%" + course + "%")));
         lesson(chapterOf(course), teacher, "b.pdf", PDF).andExpect(status().isConflict());
+    }
+
+    /** Only Course runs here, as when the other services start later: their queues must keep the event for them. */
+    @Test void keepsEventsForServicesThatHaveNotStarted() {
+        var admin = new RabbitAdmin(rabbit);
+        String demo = "%" + DemoData.COURSE + "%";
+        await().until(() -> count("outbox WHERE type='course.published' AND sent_at IS NOT NULL AND payload LIKE ?", demo) == 1);
+        for (String queue : List.of("enrollment.events", "progress.events", "assessment.events", "notification.events")) {
+            await(queue).until(() -> admin.getQueueInfo(queue) != null && admin.getQueueInfo(queue).getMessageCount() >= 1);
+        }
     }
 
     private UUID chapterOf(UUID course) { return db.queryForObject("SELECT id FROM chapters WHERE course_id=?", UUID.class, course); }
