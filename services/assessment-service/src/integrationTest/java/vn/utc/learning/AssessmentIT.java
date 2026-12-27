@@ -54,6 +54,13 @@ class AssessmentIT extends IntegrationTest {
         submit(quiz, UUID.randomUUID(), key, List.of(0), Map.of()).andExpect(status().isForbidden());
     }
 
+    @Test void fourChoicesWithTheLastOneCorrect() throws Exception {
+        var quiz = quiz(Map.of("question", "Chọn", "options", List.of("A", "B", "C", "D"), "correctIndex", 3));
+        submit(quiz, student, UUID.randomUUID(), List.of(3), Map.of()).andExpect(jsonPath("$.score").value(100));
+        submit(quiz, student, UUID.randomUUID(), List.of(2), Map.of()).andExpect(jsonPath("$.score").value(0));
+        submit(quiz, student, UUID.randomUUID(), List.of(4), Map.of()).andExpect(status().isBadRequest());
+    }
+
     @Test void essaysAreGradedByTheOwnerAndCanBeRegraded() throws Exception {
         var quiz = quiz(MCQ, ESSAY);
         String question = quiz.at("/questions/1/id").asString();

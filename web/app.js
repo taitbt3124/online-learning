@@ -251,7 +251,10 @@ async function results() {
 }
 async function submission(id, grading = false) {
   const {submission:s, essays} = await api('submissions/' + id);
-  view.innerHTML = heading(grading ? 'Chấm bài tự luận' : 'Bài tự luận và nhận xét', s.score === null ? 'Chưa có điểm' : s.score + ' điểm') +
+  const score = s.score === null ? 'Chưa có điểm' : s.score + ' điểm';
+  const [name, quiz] = grading ? await Promise.all([names([s.studentId]),api('quizzes/' + s.quizId)]) : [];
+  view.innerHTML = heading(grading ? 'Chấm bài tự luận' : 'Bài tự luận và nhận xét',
+    grading ? `${name(s.studentId)} · ${quiz.title} · ${score}` : score) +
     (!essays.length ? empty('Bài nộp không có câu tự luận.') : grading ? card(`<form>${essays.map((q,i) => `<fieldset><legend>${e(q.question)}</legend>
       <p class="content">${e(q.answer)}</p><label>Điểm (0–100)<input name="score${i}" type="number" min="0" max="100" value="${q.score ?? ''}" required></label>
       <label>Nhận xét<textarea name="feedback${i}" required maxlength="2000">${e(q.feedback)}</textarea></label></fieldset>`).join('')}<button>Lưu điểm</button></form>`) :
@@ -303,7 +306,7 @@ async function quiz(id) {
   view.innerHTML = heading(q.title,'Trả lời đủ các câu hỏi rồi nộp bài.') +
     card(`<form>${q.questions.map((question,i) => `<fieldset><legend>${i+1}. ${e(question.question)}</legend>
     ${question.type === 'ESSAY' ? `<label>Bài tự luận<textarea name="essay${i}" required maxlength="20000"></textarea></label>` :
-    question.options.map((opt,j) => `<label class="choice"><input type="radio" name="q${i}" value="${j}" required>${e(opt)}</label>`).join('')}</fieldset>`).join('')}
+    question.options.map((opt,j) => `<label class="choice"><input type="radio" name="q${i}" value="${j}" required><b>${letter(j)}</b><span>${e(opt)}</span></label>`).join('')}</fieldset>`).join('')}
     <button>Nộp bài</button></form><div id="quiz-result"></div>`);
   let key = crypto.randomUUID?.() ?? '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (+c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> +c / 4).toString(16));
   bindSubmit(view.querySelector('form'), async event => {
@@ -364,34 +367,91 @@ async function edit(id) {
     await refreshWith('Đã thêm bài học và tài liệu.');
   });
 }
+const letter = index => String.fromCharCode(65 + index);
+const quizLimits = {questions:100,minOptions:2,maxOptions:10,startOptions:4};
+let radioGroups = 0;
+function optionField(group) {
+  return `<div class="option"><label class="choice"><input type="radio" name="${group}" required><b></b></label>
+    <input name="option" required maxlength="500"><button type="button" class="secondary" data-remove=".option">Xóa</button></div>`;
+}
+function questionField(type) {
+  const essay = type === 'ESSAY', group = 'correct' + radioGroups++;
+  return `<fieldset class="question" data-type="${type}" data-group="${group}"><legend></legend>
+    <label>Nội dung câu hỏi<textarea name="question" required maxlength="2000"></textarea></label>
+    ${essay ? '<p class="muted">Học viên nhập bài viết. Bạn cho điểm và nhận xét ở mục Chấm bài.</p>' :
+      `<p class="muted">Đánh dấu vào đáp án đúng. Lựa chọn không dùng thì xóa.</p><div class="options">${optionField(group).repeat(quizLimits.startOptions)}</div>`}
+    <div class="actions">${essay ? '' : '<button type="button" class="secondary" data-add-option>Thêm lựa chọn</button>'}
+      <button type="button" class="secondary" data-remove=".question">Xóa câu</button></div></fieldset>`;
+}
+/** Numbers questions and options again, and switches off the buttons that would break a limit. */
+function renumber(form) {
+  const questions = [...form.querySelectorAll('.question')];
+  questions.forEach((question,i) => {
+    question.querySelector('legend').textContent = `Câu ${i + 1} · ${question.dataset.type === 'ESSAY' ? 'Tự luận' : 'Trắc nghiệm'}`;
+    question.querySelector('[data-remove=".question"]').disabled = questions.length === 1;
+    const options = [...question.querySelectorAll('.option')];
+    options.forEach((option,j) => {
+      option.querySelector('b').textContent = letter(j);
+      option.querySelector('[type=radio]').setAttribute('aria-label',`Đáp án đúng là ${letter(j)}`);
+      option.querySelector('[name=option]').setAttribute('aria-label',`Lựa chọn ${letter(j)}`);
+      option.querySelector('button').setAttribute('aria-label',`Xóa lựa chọn ${letter(j)}`);
+      option.querySelector('button').disabled = options.length <= quizLimits.minOptions;
+    });
+    const add = question.querySelector('[data-add-option]');
+    if (add) add.disabled = options.length >= quizLimits.maxOptions;
+  });
+  form.querySelectorAll('[data-add-question]').forEach(button => { button.disabled = questions.length >= quizLimits.questions; });
+}
+function readQuestion(question, index) {
+  const text = question.querySelector('[name=question]').value;
+  if (question.dataset.type === 'ESSAY') return {question:text,type:'ESSAY',options:[],correctIndex:null};
+  const inputs = [...question.querySelectorAll('[name=option]')], seen = new Set();
+  for (const input of inputs) {
+    const value = input.value.trim().toLowerCase();
+    if (seen.has(value)) {
+      input.setCustomValidity('Lựa chọn này bị trùng.');
+      input.reportValidity();
+      throw Error(`Câu ${index + 1}: các lựa chọn phải khác nhau.`);
+    }
+    seen.add(value);
+  }
+  return {question:text,type:'MCQ',options:inputs.map(input => input.value),
+    correctIndex:[...question.querySelectorAll('[type=radio]')].findIndex(radio => radio.checked)};
+}
 async function createQuiz(id) {
   const courses = await myCourses();
-  const questionFields = () => `<fieldset class="question"><legend>Câu hỏi</legend>
-    <label>Loại câu hỏi<select name="type"><option value="MCQ">Trắc nghiệm</option><option value="ESSAY">Tự luận</option></select></label>
-    <label>Nội dung<input name="question" required maxlength="2000"></label><label>Đáp án A<input name="a" required maxlength="500"></label>
-    <label>Đáp án B<input name="b" required maxlength="500"></label><label>Đáp án đúng<select name="correct"><option value="0">A</option><option value="1">B</option></select></label></fieldset>`;
-  view.innerHTML = heading('Tạo bài kiểm tra','Mỗi câu trắc nghiệm có hai lựa chọn.') + (courses.length ?
+  view.innerHTML = heading('Tạo bài kiểm tra','Trộn được câu trắc nghiệm và câu tự luận trong một bài.') + (courses.length ?
     card(`<form><label>Khóa học<select name="courseId">${courses.map(c =>
       `<option value="${e(c.id)}" ${c.id === id ? 'selected' : ''}>${e(c.title)}</option>`).join('')}</select></label>
-      <label>Tên quiz<input name="title" required maxlength="200"></label><div id="questions">${questionFields()}</div>
-      <button type="button" class="secondary" id="add-question">Thêm câu hỏi</button><button>Lưu quiz</button></form>`) :
+      <label>Tên quiz<input name="title" required maxlength="200"></label><div id="questions">${questionField('MCQ')}</div>
+      <div class="actions"><button type="button" class="secondary" data-add-question="MCQ">+ Thêm câu trắc nghiệm</button>
+      <button type="button" class="secondary" data-add-question="ESSAY">+ Thêm câu tự luận</button></div><button>Lưu quiz</button></form>`) :
     empty('Cần có khóa đã xuất bản.'));
   const form = view.querySelector('form');
   if (!form) return;
-  form.querySelector('#add-question').onclick = () => form.querySelector('#questions').insertAdjacentHTML('beforeend',questionFields());
-  form.addEventListener('change', event => {
-    if (event.target.name !== 'type') return;
-    const essay = event.target.value === 'ESSAY';
-    event.target.closest('.question').querySelectorAll('[name="a"],[name="b"],[name="correct"]').forEach(input => {
-      input.closest('label').hidden = essay; input.disabled = essay;
-    });
+  renumber(form);
+  form.addEventListener('click', event => {
+    const button = event.target.closest('button[type=button]');
+    if (!button) return;
+    const {addQuestion,remove} = button.dataset;
+    if (addQuestion) {
+      const list = form.querySelector('#questions');
+      list.insertAdjacentHTML('beforeend',questionField(addQuestion));
+      list.lastElementChild.querySelector('textarea').focus();
+    } else if (remove) button.closest(remove).remove();
+    else {
+      const question = button.closest('.question'), list = question.querySelector('.options');
+      list.insertAdjacentHTML('beforeend',optionField(question.dataset.group));
+      list.lastElementChild.querySelector('[name=option]').focus();
+    }
+    clearDuplicates();
+    renumber(form);
   });
+  // Changing or removing one option can resolve a duplicate that was reported on another one.
+  const clearDuplicates = () => form.querySelectorAll('[name=option]').forEach(input => input.setCustomValidity(''));
+  form.addEventListener('input',clearDuplicates);
   bindSubmit(form, async () => {
-    const questions = [...form.querySelectorAll('.question')].map(q => {
-      const value = name => q.querySelector(`[name=${name}]`).value;
-      const essay = value('type') === 'ESSAY';
-      return {question:value('question'),type:value('type'),options:essay ? [] : [value('a'),value('b')],correctIndex:essay ? null : Number(value('correct'))};
-    });
+    const questions = [...form.querySelectorAll('.question')].map(readQuestion);
     const f = new FormData(form);
     await api('quizzes',{courseId:f.get('courseId'),title:f.get('title'),questions});
     go('teaching','Đã tạo bài kiểm tra.');

@@ -17,6 +17,7 @@ public class ApiSupport {
     }
     public static java.util.List<String> options(java.util.List<String> values) {
         require(values != null && values.size() >= 2, "Cần ít nhất hai lựa chọn");
+        require(values.size() <= 10, "Mỗi câu hỏi tối đa 10 lựa chọn");
         var cleaned = values.stream().map(v -> text(v, 500, "Lựa chọn")).toList();
         require(cleaned.stream().map(v -> v.toLowerCase(java.util.Locale.ROOT)).distinct().count() == cleaned.size(),
             "Các lựa chọn phải khác nhau");

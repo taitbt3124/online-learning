@@ -29,6 +29,7 @@ Mỗi mục ghi lựa chọn, lý do và hệ quả. "ĐC" là đề cương `04
 | # | Quyết định | Lý do | Hệ quả |
 |---|---|---|---|
 | 12 | Mỗi câu hỏi tối đa 100 điểm, điểm quiz là trung bình | Đủ cho ĐC. `max_score` riêng từng câu ở TK là phần mở rộng | Không đặt được trọng số câu hỏi |
+| 38 | Câu trắc nghiệm có 2 đến 10 lựa chọn và một đáp án đúng | Đủ cho ĐC, không đổi database. Quiz cũ hai lựa chọn vẫn dùng được | Câu nhiều đáp án đúng phải đổi cách lưu và cách chấm |
 | 13 | Chấm mọi câu tự luận trong một request, cho chấm lại | Không có bài chấm dở dang | Chấm lại phát thêm một thông báo điểm |
 | 14 | Đổi tên khóa đã xuất bản không phát event | TK không có event này | Thông báo mới vẫn dùng tên cũ |
 | 15 | Tài liệu đọc qua URL ký HMAC, hạn 10 phút | Thẻ `<video>` không gửi được header `Authorization` | Ai có URL đều xem được tới khi hết hạn |

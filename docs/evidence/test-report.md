@@ -6,20 +6,20 @@ Chạy ngày 27/12/2026: `./gradlew build integrationTest`. CI chạy lại đú
 
 | Module | Suite | Tests | Failed | Skipped | Seconds |
 |---|---|---|---|---|---|
-| assessment-service | Integration | 3 | 0 | 0 | 6.0 |
-| assessment-service | Unit | 24 | 0 | 0 | 1.6 |
-| common-web | Unit | 11 | 0 | 0 | 6.0 |
-| course-service | Integration | 6 | 0 | 0 | 10.0 |
-| course-service | Unit | 47 | 0 | 0 | 2.3 |
-| enrollment-service | Integration | 4 | 0 | 0 | 2.2 |
-| enrollment-service | Unit | 17 | 0 | 0 | 4.5 |
-| notification-service | Integration | 2 | 0 | 0 | 6.2 |
-| notification-service | Unit | 10 | 0 | 0 | 11.1 |
-| progress-service | Integration | 3 | 0 | 0 | 5.3 |
-| progress-service | Unit | 9 | 0 | 0 | 3.6 |
-| user-service | Integration | 3 | 0 | 0 | 3.1 |
-| user-service | Unit | 21 | 0 | 0 | 13.0 |
-| **Total** | | **160** | **0** | **0** | **75.0** |
+| assessment-service | Integration | 4 | 0 | 0 | 5.1 |
+| assessment-service | Unit | 25 | 0 | 0 | 2.5 |
+| common-web | Unit | 11 | 0 | 0 | 9.2 |
+| course-service | Integration | 6 | 0 | 0 | 10.2 |
+| course-service | Unit | 47 | 0 | 0 | 3.9 |
+| enrollment-service | Integration | 4 | 0 | 0 | 3.5 |
+| enrollment-service | Unit | 17 | 0 | 0 | 4.0 |
+| notification-service | Integration | 2 | 0 | 0 | 8.4 |
+| notification-service | Unit | 10 | 0 | 0 | 8.5 |
+| progress-service | Integration | 3 | 0 | 0 | 8.8 |
+| progress-service | Unit | 9 | 0 | 0 | 2.6 |
+| user-service | Integration | 3 | 0 | 0 | 2.8 |
+| user-service | Unit | 21 | 0 | 0 | 5.0 |
+| **Total** | | **162** | **0** | **0** | **74.4** |
 
 Test có tham số được tính theo từng bộ dữ liệu. Integration test dùng PostgreSQL và RabbitMQ thật qua Testcontainers.
 

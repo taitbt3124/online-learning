@@ -168,6 +168,12 @@ fieldset { border:1px solid var(--line); border-radius:13px; padding:13px 16px; 
 legend { color:var(--ink); font-weight:700; padding:0 5px }
 .choice { flex-direction:row; align-items:center; gap:9px; font-weight:500; margin:8px 0 }
 .choice input { width:auto; accent-color:var(--primary) }
+.choice span { min-width:0; overflow-wrap:anywhere }
+.option { display:flex; align-items:center; gap:10px; margin:8px 0 }
+.option .choice { flex:none; margin:0 }
+.option > input { flex:1; min-width:0 }
+.option button { flex:none }
+.question button:disabled { cursor:not-allowed }
 .message { border-radius:11px; padding:12px 15px; color:#176349; background:#e0f5eb; margin:12px 0; white-space:pre-wrap }
 .message.error { background:#fff0ed; color:#993b2c }
 .muted,.empty { color:var(--muted); font-size:14px }
