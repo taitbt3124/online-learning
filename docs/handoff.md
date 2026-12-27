@@ -32,7 +32,7 @@ Mã băm dưới đây là của nhánh `hoan-thien`. Tám commit đầu từng 
 
 | Việc | Kết quả |
 |---|---|
-| `./gradlew check integrationTest` | Đạt |
+| `./gradlew build integrationTest` | 154 test đạt (`docs/evidence/test-report.md`) |
 | `scripts/verify.sh` trên stack đang có dữ liệu cũ | Đạt, gồm 129 kiểm tra phân quyền |
 | `scripts/ui_check.py` (trình duyệt headless, ba vai trò) | Đạt |
 | `dlq_demo.sh`, `trace.py`, `chaos.sh`, `load.py` | Đạt |
@@ -50,7 +50,8 @@ Mã băm dưới đây là của nhánh `hoan-thien`. Tám commit đầu từng 
 1. **Tập demo** theo `docs/demo.md`. Hai PR dành sẵn cho buổi demo:
    - PR #2: CI chặn lỗi. Không merge, đóng lại sau buổi demo.
    - PR có tiêu đề bắt đầu bằng **[Demo CD]**: merge trực tiếp trong buổi demo để CD tự deploy.
-2. **Đọc lại mục 27 của `docs/decisions.md`** để giải thích được vì sao dùng Spring Boot 4.1.4.
+2. **Nhờ một người khác review PR [Demo CD]** trước buổi demo. Đề cương mục 7.1 yêu cầu code review, các PR đã merge chưa có lượt review nào.
+3. **Đọc lại mục 27 của `docs/decisions.md`** để giải thích được vì sao dùng Spring Boot 4.1.4.
 
 Đã xong, không cần làm nữa: merge PR #1, bảo vệ `main`, đổi mật khẩu PostgreSQL và RabbitMQ của stack phát triển. Image trên GHCR đã xem được công khai.
 
