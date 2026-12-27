@@ -54,4 +54,6 @@ class ProgressIT extends IntegrationTest {
         assertEquals(403, complete(lessons.getFirst()));
         assertEquals(404, complete(UUID.randomUUID()));
     }
+
+    @Test void asksToUndoAnEnrollmentItCannotStore() throws Exception { assertFailedEnrollmentIsAnnounced("progress.events"); }
 }

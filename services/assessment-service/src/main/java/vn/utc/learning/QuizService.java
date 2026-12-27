@@ -125,6 +125,8 @@ class AssessmentProjection implements EventHandler {
         return Set.of(EventTypes.COURSE_PUBLISHED, EventTypes.ENROLLMENT_CREATED, EventTypes.ENROLLMENT_CANCELLED);
     }
 
+    @Override public EventEnvelope compensation(EventEnvelope failed) { return EnrollmentProjection.compensation(failed); }
+
     @Override public void handle(EventEnvelope event) {
         if (!event.type().equals(EventTypes.COURSE_PUBLISHED)) {
             EnrollmentProjection.apply(db, event);

@@ -16,7 +16,7 @@ class MessagingInfrastructure {
     /** Which queue receives which events (docs/events.md). */
     static final Map<String, List<String>> QUEUES = Map.of(
         "course.events", List.of(EventTypes.ENROLLMENT_CREATED, EventTypes.ENROLLMENT_CANCELLED),
-        "enrollment.events", List.of(EventTypes.COURSE_PUBLISHED, EventTypes.COURSE_COMPLETED),
+        "enrollment.events", List.of(EventTypes.COURSE_PUBLISHED, EventTypes.COURSE_COMPLETED, EventTypes.ENROLLMENT_FAILED),
         "progress.events", List.of(EventTypes.COURSE_PUBLISHED, EventTypes.ENROLLMENT_CREATED, EventTypes.ENROLLMENT_CANCELLED),
         "assessment.events", List.of(EventTypes.COURSE_PUBLISHED, EventTypes.ENROLLMENT_CREATED, EventTypes.ENROLLMENT_CANCELLED),
         "notification.events", List.of(EventTypes.COURSE_PUBLISHED, EventTypes.ENROLLMENT_CREATED, EventTypes.ENROLLMENT_CANCELLED,

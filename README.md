@@ -47,6 +47,7 @@ bash scripts/logs-setup.sh                # data view và tìm kiếm lưu sẵn
 | `python3 scripts/load.py 60` | Tạo tải thật cho dashboard |
 | `python3 scripts/trace.py` | Tìm log của một request qua các service |
 | `bash scripts/chaos.sh` | Diễn tập: dừng một service, chờ cảnh báo, khôi phục |
+| `python3 scripts/compensation_demo.py` | Progress lỗi thì ghi danh tự hủy, sau khi sửa ghi danh lại được |
 | `bash scripts/dlq_demo.sh` | Message hỏng đi vào hàng đợi lỗi |
 | `scripts/ui_check.py` | Chạy giao diện web bằng trình duyệt headless, cách gọi ghi đầu file |
 

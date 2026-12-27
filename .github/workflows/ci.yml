@@ -135,6 +135,7 @@ jobs:
       - run: bash scripts/init-env.sh
       - run: docker compose up -d --no-build --wait --wait-timeout 300
       - run: bash scripts/verify.sh
+      - run: python3 scripts/compensation_demo.py | tee build/e2e/compensation_demo.txt
       - run: bash scripts/dlq_demo.sh | tee build/e2e/dlq_demo.txt
       - name: Collect logs
         if: always()

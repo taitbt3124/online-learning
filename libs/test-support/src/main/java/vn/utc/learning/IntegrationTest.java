@@ -13,7 +13,11 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import org.junit.jupiter.api.Assertions;
+import org.springframework.amqp.core.BindingBuilder;
 import org.springframework.amqp.core.MessageBuilder;
+import org.springframework.amqp.core.TopicExchange;
+import org.springframework.amqp.rabbit.core.RabbitAdmin;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -79,6 +83,27 @@ public abstract class IntegrationTest {
 
     protected void publishRaw(String type, byte[] body) {
         rabbit.send("learning.events", type, MessageBuilder.withBody(body).setContentType("application/json").build());
+    }
+
+    /** Makes the service's database refuse one learner, then checks that the failed enrollment is announced and dead-lettered. */
+    protected void assertFailedEnrollmentIsAnnounced(String queue) throws Exception {
+        UUID student = UUID.randomUUID(), course = UUID.randomUUID();
+        var admin = new RabbitAdmin(rabbit);
+        var announced = admin.declareQueue();
+        admin.declareBinding(BindingBuilder.bind(announced).to(new TopicExchange("learning.events")).with("enrollment.failed"));
+        db.execute("ALTER TABLE active_enrollments ADD CONSTRAINT refuse_learner CHECK (student_id <> '" + student + "') NOT VALID");
+        try {
+            publish("enrollment.created", Map.of("studentId", student, "courseId", course, "version", 3));
+            var message = rabbit.receive(announced.getName(), 20_000);
+            Assertions.assertNotNull(message, "enrollment.failed was not sent");
+            JsonNode payload = json.readTree(message.getBody()).get("payload");
+            Assertions.assertEquals(student.toString(), payload.get("studentId").asString());
+            Assertions.assertEquals(course.toString(), payload.get("courseId").asString());
+            Assertions.assertEquals(3, payload.get("version").asInt());
+            Assertions.assertNotNull(rabbit.receive(queue + ".dlq", 5_000), "the message must also reach the DLQ");
+        } finally {
+            db.execute("ALTER TABLE active_enrollments DROP CONSTRAINT refuse_learner");
+        }
     }
 
     protected int count(String sql, Object... args) { return db.queryForObject("SELECT count(*) FROM " + sql, Integer.class, args); }

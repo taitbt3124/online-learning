@@ -57,6 +57,13 @@ class NotificationHandlerTest {
         sent(event, STUDENT, text + " \"Docker\"");
     }
 
+    @Test void tellsTheStudentThatAnUndoneEnrollmentFailed() {
+        knownTitles("Docker");
+        var event = event("enrollment.cancelled", Map.of("studentId", STUDENT, "courseId", COURSE, "reason", "FAILED"));
+        handler.handle(event);
+        sent(event, STUDENT, "Ghi danh không thành công, vui lòng ghi danh lại khóa học \"Docker\"");
+    }
+
     @Test void tellsTheInstructorNotTheStudentAboutASubmission() {
         knownTitles("Docker");
         var event = event("assessment.submitted", Map.of("studentId", STUDENT, "instructorId", INSTRUCTOR, "courseId", COURSE));

@@ -75,4 +75,6 @@ class AssessmentIT extends IntegrationTest {
     private static Map<String, Object> grade(String question, int score) {
         return Map.of("grades", List.of(Map.of("questionId", question, "score", score, "feedback", "Nhận xét")));
     }
+
+    @Test void asksToUndoAnEnrollmentItCannotStore() throws Exception { assertFailedEnrollmentIsAnnounced("assessment.events"); }
 }

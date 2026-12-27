@@ -3,16 +3,10 @@ package vn.utc.learning;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
-import java.nio.charset.StandardCharsets;
 import java.util.UUID;
-import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
-import org.springframework.amqp.core.MessageBuilder;
-import org.springframework.amqp.core.MessageProperties;
-import org.springframework.amqp.rabbit.connection.CorrelationData;
-import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Configuration;
@@ -37,13 +31,12 @@ class OutboxScheduling {}
 class OutboxRelay {
     private static final Logger LOG = LoggerFactory.getLogger(OutboxRelay.class);
     private final JdbcTemplate db;
-    private final RabbitTemplate rabbit;
+    private final EventSender sender;
     private final TransactionTemplate tx;
     private final Counter published, failed;
 
-    OutboxRelay(JdbcTemplate db, RabbitTemplate rabbit, TransactionTemplate tx, ObjectProvider<MeterRegistry> registry) {
-        this.db = db; this.rabbit = rabbit; this.tx = tx;
-        rabbit.setMandatory(true);
+    OutboxRelay(JdbcTemplate db, EventSender sender, TransactionTemplate tx, ObjectProvider<MeterRegistry> registry) {
+        this.db = db; this.sender = sender; this.tx = tx;
         MeterRegistry meters = registry.getIfAvailable(io.micrometer.core.instrument.simple.SimpleMeterRegistry::new);
         published = Counter.builder("outbox_published_events").description("Events confirmed by the broker").register(meters);
         failed = Counter.builder("outbox_failed_attempts").description("Failed publish attempts").register(meters);
@@ -78,7 +71,7 @@ class OutboxRelay {
     private void publish(Pending row) {
         if (row.correlation() != null) MDC.put("correlationId", row.correlation());
         try {
-            send(row);
+            sender.send(row.id(), row.key(), row.payload(), row.correlation());
             db.update("UPDATE outbox SET sent_at = now(), last_error = NULL WHERE id = ?", row.id());
             published.increment();
             LOG.info("Event published type={} eventId={}", row.key(), row.id());
@@ -93,22 +86,6 @@ class OutboxRelay {
                 row.attempts() + 1, reason);
         } finally {
             MDC.remove("correlationId");
-        }
-    }
-
-    private void send(Pending row) throws Exception {
-        var message = MessageBuilder.withBody(row.payload().getBytes(StandardCharsets.UTF_8))
-            .setContentType(MessageProperties.CONTENT_TYPE_JSON)
-            .setMessageId(row.id().toString())
-            .setType(row.key())
-            .setHeader("x-correlation-id", row.correlation())
-            .build();
-        var correlation = new CorrelationData(row.id().toString());
-        rabbit.send(EventTypes.EXCHANGE, row.key(), message, correlation);
-        var confirm = correlation.getFuture().get(5, TimeUnit.SECONDS);
-        if (!confirm.ack()) throw new IllegalStateException("Broker nacked event: " + confirm.reason());
-        if (correlation.getReturned() != null) {
-            throw new IllegalStateException("No queue bound for routing key " + row.key());
         }
     }
 }

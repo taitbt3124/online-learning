@@ -29,6 +29,29 @@ sequenceDiagram
 
 Quyền học ở Course, Progress và Assessment mở sau khi event tới, thường dưới một giây.
 
+## Ghi danh thất bại và bù trừ
+
+```mermaid
+sequenceDiagram
+  actor H as Học viên
+  participant E as Enrollment
+  participant P as Progress
+  participant C as Course, Assessment
+  participant N as Notification
+  H->>E: Ghi danh
+  E-->>H: 201, ACTIVE
+  E-)P: enrollment.created
+  E-)C: enrollment.created (mở quyền học)
+  Note over P: Lỗi cả 3 lần
+  P-)E: enrollment.failed
+  Note over E: Tự chuyển CANCELLED
+  E-)C: enrollment.cancelled (thu hồi quyền học)
+  E-)N: enrollment.cancelled, reason FAILED
+  N-->>H: Ghi danh không thành công, vui lòng ghi danh lại
+```
+
+Course và Assessment lỗi cũng đi theo luồng này. Notification lỗi thì không hủy ghi danh, vì học viên vẫn học được.
+
 ## Làm bài và chấm bài
 
 ```mermaid
@@ -60,6 +83,7 @@ sequenceDiagram
 | Ghi danh khóa nháp / không tồn tại | 409 / 404 |
 | Ghi danh lại khi đang học | 200, trả bản ghi cũ, không phát event |
 | Hủy ghi danh | Mất quyền học, giữ nguyên tiến độ. Ghi danh lại thì học tiếp |
+| Course, Progress hoặc Assessment không mở được quyền học | Tự hủy ghi danh, báo học viên ghi danh lại |
 | Hủy khóa đã hoàn thành | 409 |
 | Hoàn thành một bài nhiều lần | Ghi một lần, chỉ phát một `course.completed` |
 | Nộp lại cùng key, cùng nội dung / khác nội dung | 200 trả kết quả cũ / 409 |

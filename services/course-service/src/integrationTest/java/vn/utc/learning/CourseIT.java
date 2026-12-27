@@ -124,4 +124,6 @@ class CourseIT extends IntegrationTest {
         send(delete("/api/v1/courses/" + DemoData.COURSE), "INSTRUCTOR", DemoData.INSTRUCTOR, null).andExpect(status().isConflict());
         send(get("/api/v1/courses?size=101"), "STUDENT", teacher, null).andExpect(status().isBadRequest()).andExpect(jsonPath("$.detail").exists());
     }
+
+    @Test void asksToUndoAnEnrollmentItCannotStore() throws Exception { assertFailedEnrollmentIsAnnounced("course.events"); }
 }

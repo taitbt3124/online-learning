@@ -79,7 +79,9 @@ class NotificationHandler implements EventHandler {
             case EventTypes.ENROLLMENT_CREATED ->
                 notify(e, e.uuid("studentId"), "Bạn đã ghi danh khóa học " + title(e.uuid("courseId")));
             case EventTypes.ENROLLMENT_CANCELLED ->
-                notify(e, e.uuid("studentId"), "Bạn đã hủy ghi danh khóa học " + title(e.uuid("courseId")));
+                notify(e, e.uuid("studentId"), "FAILED".equals(e.text("reason"))
+                    ? "Ghi danh không thành công, vui lòng ghi danh lại khóa học " + title(e.uuid("courseId"))
+                    : "Bạn đã hủy ghi danh khóa học " + title(e.uuid("courseId")));
             case EventTypes.COURSE_COMPLETED ->
                 notify(e, e.uuid("studentId"), "Chúc mừng! Bạn đã hoàn thành khóa học " + title(e.uuid("courseId")));
             case EventTypes.ASSESSMENT_SUBMITTED ->
