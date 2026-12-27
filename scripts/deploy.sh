@@ -7,7 +7,8 @@
 # DEPLOY_ROOT/current and previous the tags. The Compose project has its own name, volumes and ports,
 # so it can share a host with a development stack.
 set -euo pipefail
-release=$(cd "$(dirname "$0")/.." && pwd)
+# Real path: called through the "live" link, the root would be one folder too high.
+release=$(cd "$(dirname "$0")/.." && pwd -P)
 tag=${1:?Usage: deploy.sh TAG}
 [[ "$tag" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$ ]] || { echo "Invalid tag" >&2; exit 2; }
 root=${DEPLOY_ROOT:-$(dirname "$(dirname "$release")")}

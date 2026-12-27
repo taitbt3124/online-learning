@@ -1,0 +1,21 @@
+Lịch sử deploy trên server (.deploy/history.log), giờ UTC.
+1. 23:45  CD lần đầu, từ môi trường trống.
+2. 23:49  CD với fault: server rollback đúng, nhưng workflow báo xanh nhầm (sửa ở PR #4).
+3. 23:55  CD với fault sau khi sửa: workflow báo đỏ, server rollback.
+4. 00:08  CD bản thứ hai.
+5. 00:10  Rollback tay về bản trước, rồi lên lại bản mới.
+
+[2026-12-26T23:45:54Z] deploy 0a6b214c35664dca73eaae95ea2668e5d6626999 (current: none)
+[2026-12-26T23:48:05Z] OK 0a6b214c35664dca73eaae95ea2668e5d6626999
+[2026-12-26T23:49:13Z] deploy 0a6b214c35664dca73eaae95ea2668e5d6626999 (current: 0a6b214c35664dca73eaae95ea2668e5d6626999, demo fault: readiness)
+[2026-12-26T23:51:16Z] FAILED 0a6b214c35664dca73eaae95ea2668e5d6626999: health check or smoke test
+[2026-12-26T23:52:10Z] ROLLED BACK to 0a6b214c35664dca73eaae95ea2668e5d6626999
+[2026-12-26T23:55:11Z] deploy 0a6b214c35664dca73eaae95ea2668e5d6626999 (current: 0a6b214c35664dca73eaae95ea2668e5d6626999, demo fault: readiness)
+[2026-12-26T23:57:14Z] FAILED 0a6b214c35664dca73eaae95ea2668e5d6626999: health check or smoke test
+[2026-12-26T23:58:08Z] ROLLED BACK to 0a6b214c35664dca73eaae95ea2668e5d6626999
+[2026-12-27T00:08:49Z] deploy 55bc76a83920d1b60cc3e0b713ff0429bc25eeb4 (current: 0a6b214c35664dca73eaae95ea2668e5d6626999)
+[2026-12-27T00:10:11Z] OK 55bc76a83920d1b60cc3e0b713ff0429bc25eeb4
+[2026-12-27T00:10:58Z] deploy 0a6b214c35664dca73eaae95ea2668e5d6626999 (current: 55bc76a83920d1b60cc3e0b713ff0429bc25eeb4)
+[2026-12-27T00:12:05Z] OK 0a6b214c35664dca73eaae95ea2668e5d6626999
+[2026-12-27T00:12:05Z] deploy 55bc76a83920d1b60cc3e0b713ff0429bc25eeb4 (current: 0a6b214c35664dca73eaae95ea2668e5d6626999)
+[2026-12-27T00:13:13Z] OK 55bc76a83920d1b60cc3e0b713ff0429bc25eeb4
