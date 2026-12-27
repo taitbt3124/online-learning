@@ -10,7 +10,6 @@ app:
     enabled: true
   messaging:
     queue: progress.events
-    bindings: course.published,enrollment.created,enrollment.cancelled
 spring:
   application:
     name: progress-service

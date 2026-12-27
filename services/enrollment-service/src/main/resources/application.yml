@@ -11,7 +11,6 @@ app:
     enabled: true
   messaging:
     queue: enrollment.events
-    bindings: course.published,course.completed
 spring:
   application:
     name: enrollment-service

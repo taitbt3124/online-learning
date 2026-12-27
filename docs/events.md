@@ -19,7 +19,7 @@ Exchange `learning.events` (topic). Mỗi message là JSON:
 | `assessment.submitted` | Assessment | `submissionId, quizId, courseId, studentId, instructorId` | Notification |
 | `assessment.graded` | Assessment | `submissionId, quizId, courseId, studentId, score` | Notification |
 
-Mỗi service nhận có một queue `<service>.events` và một queue lỗi `<service>.events.dlq`.
+Mỗi service nhận có một queue `<service>.events` và một queue lỗi `<service>.events.dlq`. Mọi service đều khai báo đủ các queue này khi kết nối (`MessagingInfrastructure`), nên service khởi động sau vẫn nhận được event đã gửi trước đó.
 
 ## Gửi
 

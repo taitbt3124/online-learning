@@ -14,7 +14,6 @@ app:
     enabled: true
   messaging:
     queue: course.events
-    bindings: enrollment.created,enrollment.cancelled
 spring:
   application:
     name: course-service

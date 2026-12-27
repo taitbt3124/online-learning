@@ -8,7 +8,6 @@ app:
     jwks-url: ${USER_URL:http://user:8080}/.well-known/jwks.json
   messaging:
     queue: notification.events
-    bindings: course.published,enrollment.created,enrollment.cancelled,course.completed,assessment.submitted,assessment.graded
 spring:
   application:
     name: notification-service
