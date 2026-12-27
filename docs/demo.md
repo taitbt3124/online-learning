@@ -11,7 +11,7 @@ Theo mục 8 của đề cương. Mở sẵn tunnel tới Grafana, Kibana và we
 | 5 | Sự cố | `bash scripts/chaos.sh` | 503 kèm Correlation ID, cảnh báo `ServiceDown`, khôi phục, cảnh báo tắt |
 | 6 | Rollback | CD > Run workflow, nhập SHA đang chạy hoặc SHA khác, chọn **fault** | CD đỏ, log ghi `ROLLED BACK`, smoke test của bản cũ đạt, web 9088 chạy lại |
 
-Thêm khi được hỏi: `bash scripts/dlq_demo.sh` (retry và DLQ), `python3 scripts/authz_cases.py` (phân quyền), bấm nộp bài hai lần (idempotency).
+Thêm khi được hỏi: `python3 scripts/compensation_demo.py` (bù trừ tự động khi Progress lỗi), `bash scripts/dlq_demo.sh` (retry và DLQ), `python3 scripts/authz_cases.py` (phân quyền), bấm nộp bài hai lần (idempotency).
 
 Với kịch bản 6, chọn fault trên chính SHA đang chạy vẫn hợp lệ: bản đó được khởi động lại ở trạng thái lỗi, rồi khởi động lại bình thường.
 

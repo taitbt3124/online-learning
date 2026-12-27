@@ -44,7 +44,8 @@ Cảnh báo `DlqNotEmpty`.
 1. Mở RabbitMQ, vào queue `<service>.events.dlq`, **Get messages** với chế độ *Nack message requeue true* để xem mà không lấy ra.
 2. Tìm `eventId` trong log của service để biết lý do.
 3. Sửa nguyên nhân, rồi chuyển lại bằng **Move messages** (cần plugin shovel) hoặc publish lại nội dung vào exchange `learning.events` với đúng routing key. Gửi lại nhiều lần vẫn an toàn vì `eventId` được kiểm tra trùng.
-4. Message không thể sửa (như bản của `dlq_demo.sh`) thì xóa: `docker compose exec rabbit rabbitmqctl purge_queue notification.events.dlq`.
+4. Message `enrollment.created` lỗi: ghi danh đã được tự hủy (log `Compensation requested`), nên chỉ cần tìm nguyên nhân rồi xóa message. Nếu log ghi `No compensation sent` thì chuyển message lại vào queue sau khi sửa.
+5. Message không thể sửa (như bản của `dlq_demo.sh`) thì xóa: `docker compose exec rabbit rabbitmqctl purge_queue notification.events.dlq`.
 
 ## Event chưa gửi được
 

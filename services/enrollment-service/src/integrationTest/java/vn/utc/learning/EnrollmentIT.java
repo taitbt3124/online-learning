@@ -64,4 +64,20 @@ class EnrollmentIT extends IntegrationTest {
         send(get("/api/v1/enrollments/courses/" + course), "INSTRUCTOR", UUID.randomUUID(), null).andExpect(status().isForbidden());
         send(get("/api/v1/enrollments/courses/" + course + "/stats"), "ADMIN", UUID.randomUUID(), null).andExpect(jsonPath("$.completed").value(1));
     }
+
+    @Test void failureInAnotherServiceUndoesTheEnrollment() throws Exception {
+        enroll();
+        var failure = Map.of("studentId", student, "courseId", course, "version", 1);
+        publish("enrollment.failed", failure);
+        await().untilAsserted(() -> send(get("/api/v1/enrollments/me"), "STUDENT", student, null)
+            .andExpect(jsonPath("$[0].status").value("CANCELLED")));
+        assertEquals(1, count("outbox WHERE type='enrollment.cancelled' AND payload LIKE ? AND payload LIKE ?",
+            "%" + student + "%", "%\"reason\":\"FAILED\"%"));
+        assertEquals(201, enroll());
+        UUID late = UUID.randomUUID();
+        publish(late, "enrollment.failed", failure);
+        await().until(() -> count("processed_events WHERE event_id=?", late) == 1);
+        assertEquals(1, count("enrollments WHERE user_id=? AND active", student), "a late failure must not undo the renewed enrollment");
+        assertEquals(1, events("enrollment.cancelled"));
+    }
 }

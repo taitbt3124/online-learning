@@ -1,5 +1,6 @@
 package vn.utc.learning;
 
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -20,6 +21,12 @@ class EnrollmentEvents {
 
     void created(Change c) { outbox.append(EventTypes.ENROLLMENT_CREATED, payload(c, "ACTIVE")); }
     void cancelled(Change c) { outbox.append(EventTypes.ENROLLMENT_CANCELLED, payload(c, "CANCELLED")); }
+    /** The same event as a cancellation, so every service withdraws access; the reason changes only the notification. */
+    void compensated(Change c) {
+        var payload = new HashMap<>(payload(c, "CANCELLED"));
+        payload.put("reason", "FAILED");
+        outbox.append(EventTypes.ENROLLMENT_CANCELLED, payload);
+    }
 
     private static Map<String, Object> payload(Change c, String status) {
         return Map.of("enrollmentId", c.enrollmentId(), "studentId", c.studentId(), "courseId", c.courseId(),
@@ -36,6 +43,17 @@ class CourseCompletedHandler implements EventHandler {
     @Override public void handle(EventEnvelope event) {
         db.update("UPDATE enrollments SET completed=true WHERE user_id=? AND course_id=? AND active",
             event.uuid("studentId"), event.uuid("courseId"));
+    }
+}
+
+/** Compensation: another service could not open access for the new enrollment, so it is cancelled everywhere. */
+@Component
+class EnrollmentFailedHandler implements EventHandler {
+    private final EnrollmentStore store;
+    EnrollmentFailedHandler(EnrollmentStore store) { this.store = store; }
+    @Override public Set<String> types() { return Set.of(EventTypes.ENROLLMENT_FAILED); }
+    @Override public void handle(EventEnvelope event) {
+        store.compensate(event.uuid("studentId"), event.uuid("courseId"), event.number("version"));
     }
 }
 

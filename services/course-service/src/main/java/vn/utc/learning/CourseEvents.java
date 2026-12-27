@@ -18,6 +18,7 @@ class CourseEnrollmentHandler implements EventHandler {
     CourseEnrollmentHandler(JdbcTemplate db) { this.db = db; }
     @Override public Set<String> types() { return Set.of(EventTypes.ENROLLMENT_CREATED, EventTypes.ENROLLMENT_CANCELLED); }
     @Override public void handle(EventEnvelope event) { EnrollmentProjection.apply(db, event); }
+    @Override public EventEnvelope compensation(EventEnvelope failed) { return EnrollmentProjection.compensation(failed); }
 }
 
 /** Emits course.published once for courses that were published before the event existed (demo data, old rows). */

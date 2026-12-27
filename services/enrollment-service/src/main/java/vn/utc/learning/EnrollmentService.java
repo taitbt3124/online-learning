@@ -115,4 +115,13 @@ class EnrollmentStore {
         long version = db.queryForObject("UPDATE enrollments SET active=false, version=version+1 WHERE id=? RETURNING version", Long.class, id);
         events.cancelled(new EnrollmentEvents.Change(id, student, enrollment.courseId(), version));
     }
+
+    /** Undoes the enrollment with exactly this version; one that was cancelled, renewed or completed since is left alone. */
+    @Transactional void compensate(UUID student, UUID course, long failedVersion) {
+        db.query("""
+            UPDATE enrollments SET active=false, version=version+1
+            WHERE user_id=? AND course_id=? AND version=? AND active AND NOT completed RETURNING id, version""",
+            (r, n) -> new EnrollmentEvents.Change(r.getObject("id", UUID.class), student, course, r.getLong("version")),
+            student, course, failedVersion).forEach(events::compensated);
+    }
 }
