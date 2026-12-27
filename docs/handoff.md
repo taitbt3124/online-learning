@@ -1,6 +1,6 @@
 # Bàn giao công việc
 
-Cập nhật: 26/12/2026.
+Cập nhật: 27/12/2026.
 
 ## 1. Mục tiêu và nguồn
 
@@ -40,18 +40,19 @@ Mã băm dưới đây là của nhánh `hoan-thien`. Tám commit đầu từng 
 | `deploy.sh` từ môi trường trống, nâng bản, rollback tay, rollback tự động | Đạt, chạy tại chỗ với project Compose thử nghiệm |
 | CI trên GitHub (PR #1) | Xanh |
 | CI chặn lỗi (PR #2) | Job Build đỏ đúng như dự kiến |
-| CD qua GitHub Actions (GHCR, SSH) | **Chưa chạy lần nào**: chỉ chạy được khi workflow đã có trên `main` |
+| CD qua GitHub Actions (GHCR, SSH, deploy, smoke test) | Đạt. Bản deploy ở `127.0.0.1:9088` |
+| Bản lỗi qua CD | CD đỏ, server tự rollback. Lần thử đầu phát hiện CD báo xanh nhầm, đã sửa ở PR #4 |
+| Rollback tay bằng `rollback.sh` | Đạt |
+| Stack phát triển (8088) trước và sau deploy | Container và dữ liệu không đổi, `verify.sh` đạt khi hai bản cùng chạy |
 
 ## 4. Việc cần bạn làm
 
-1. **Xem lại việc nâng Spring Boot lên 4.1.4.** Trước đó đã chốt giữ 3.4.x, nhưng 3.x còn lỗ hổng `CRITICAL` chưa có bản vá. Lý do ở mục 27 của `docs/decisions.md`.
-2. **Merge PR #1.** CI chạy lại trên `main`, sau đó CD tự deploy vào `~/online-learning/.deploy`, web ở `127.0.0.1:9088`. Máy cần khoảng 3 GB RAM trống.
-3. **Theo dõi lần CD đầu tiên** ở tab Actions. Nếu lỗi ở bước SSH, kiểm tra năm secret `SSH_*`: đã thấy tên, chưa thử được giá trị.
-4. ~~Bật bảo vệ nhánh `main`~~: đã bật ngày 26/12/2026, bắt buộc **CI passed**, áp dụng cả với admin. PR #2 đang bị chặn đúng như dự kiến.
-5. **PR #2** chỉ để demo: không merge, đóng lại sau buổi demo.
-6. **Demo rollback**: Actions > CD > Run workflow, nhập SHA đang chạy, chọn **fault**.
-7. ~~Đổi `POSTGRES_PASSWORD` và `RABBIT_PASSWORD` của stack phát triển~~: đã đổi, mật khẩu cũ bị từ chối, dữ liệu giữ nguyên. Giá trị mới nằm trong `.env` (chỉ chủ file đọc được).
-8. Tùy chọn: đặt các package trên GHCR ở chế độ public nếu giảng viên cần xem.
+1. **Tập demo** theo `docs/demo.md`. Hai PR dành sẵn cho buổi demo:
+   - PR #2: CI chặn lỗi. Không merge, đóng lại sau buổi demo.
+   - PR có tiêu đề bắt đầu bằng **[Demo CD]**: merge trực tiếp trong buổi demo để CD tự deploy.
+2. **Đọc lại mục 27 của `docs/decisions.md`** để giải thích được vì sao dùng Spring Boot 4.1.4.
+
+Đã xong, không cần làm nữa: merge PR #1, bảo vệ `main`, đổi mật khẩu PostgreSQL và RabbitMQ của stack phát triển. Image trên GHCR đã xem được công khai.
 
 Secret cần có: `SSH_HOST`, `SSH_USER`, `SSH_PORT`, `SSH_PRIVATE_KEY`, `SSH_KNOWN_HOSTS` (đã tạo đủ). Không cần thêm secret nào khác.
 
@@ -59,6 +60,8 @@ Secret cần có: `SSH_HOST`, `SSH_USER`, `SSH_PORT`, `SSH_PRIVATE_KEY`, `SSH_KN
 
 Không xóa dữ liệu, volume hay image theo yêu cầu. Khi không cần nữa có thể tự xóa:
 
+- Bản deploy `online-learning-prod` (thư mục `.deploy/`, cổng 9088). Dừng: `cd .deploy/live && docker compose -p online-learning-prod down` (giữ dữ liệu).
+- Image `learning-citest-*:x`: từ lần kiểm tra Dockerfile.
 - Stack phát triển `online-learning` đang chạy, gồm cả log tập trung. Dừng bằng `docker compose --profile logs down` (giữ dữ liệu).
 - Volume `online-learning-deploytest_*`, image `deploytest-*` và thư mục `.deploy-test/`: từ lần thử deploy.
 - Index Elasticsearch `learning-2026.12.26`: log dạng cũ, không còn dùng.

@@ -48,7 +48,7 @@ Mở cho người dùng ngoài thì đặt Caddy hoặc Nginx có TLS trên host
 | Cách | Khi nào |
 |---|---|
 | Tự động | Healthcheck hoặc smoke test của bản mới thất bại |
-| `bash ~/online-learning/.deploy/live/scripts/rollback.sh` | Quay về bản trước. Cần `IMAGE_PREFIX=ghcr.io/taitbt3124/online-learning` |
+| `IMAGE_PREFIX=ghcr.io/taitbt3124/online-learning bash ~/online-learning/.deploy/live/scripts/rollback.sh` | Quay về bản trước, khoảng 1 phút |
 | Actions > CD > Run workflow, nhập SHA | Triển khai lại một bản bất kỳ có trên GHCR |
 
 Dữ liệu không quay lui. Thay đổi schema chỉ thêm cột và bảng nên image cũ vẫn chạy được.
