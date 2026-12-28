@@ -7,7 +7,7 @@ Cập nhật: 28/12/2026.
 1. `04_Online_Learning.docx`: đề cương, tiêu chí chấm 100 điểm (ưu tiên cao nhất).
 2. `cau-truc-microservice-online-learning (1).md`: thiết kế chi tiết.
 
-Hướng dẫn trình bày nằm trong `docs/huong-dan-demo.docx`; yêu cầu nào nằm ở file code nào thì xem `docs/doi-chieu-yeu-cau.docx`.
+Hướng dẫn trình bày, kể cả mục 7 và mục 8 của đề cương, nằm trong `docs/huong-dan-demo.docx`; yêu cầu nào nằm ở file code nào thì xem `docs/doi-chieu-yeu-cau.docx`.
 
 `docs/gap-analysis.md` là bảng khoảng cách lúc bắt đầu, giữ làm lịch sử. Lý do của từng lựa chọn nằm trong `docs/decisions.md`.
 
