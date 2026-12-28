@@ -40,7 +40,7 @@ class Client:
         self.id = user["id"] if user else None
         self.correlation = None
 
-    def call(self, method, path, body=None, expect=(200, 201, 204), headers=None, raw=False):
+    def call(self, method, path, body=None, expect=(200, 201, 204), headers=None, raw=False, retries=10):
         data, all_headers = None, dict(headers or {})
         if isinstance(body, bytes):
             data = body
@@ -57,6 +57,9 @@ class Client:
         except urllib.error.HTTPError as error:
             status, content, self.correlation = error.code, error.read(), error.headers.get("X-Correlation-ID")
         expected = expect if isinstance(expect, tuple) else (expect,)
+        if status == 429 and 429 not in expected and retries:  # Nginx limits sign-ins per address
+            time.sleep(1)
+            return self.call(method, path, body, expect, headers, raw, retries - 1)
         if status not in expected:
             raise Status(f"{method} {path}: expected {expect}, got {status}: {content[:300].decode(errors='replace')}")
         self.status = status
@@ -66,6 +69,13 @@ class Client:
 
     def get(self, path, **kw):
         return self.call("GET", path, **kw)
+
+    def pages(self, path):
+        """Yields the items of every page of a list."""
+        page = 0
+        while items := self.get(f"{path}?size=100&page={page}")["items"]:
+            yield from items
+            page += 1
 
     def post(self, path, body=None, **kw):
         return self.call("POST", path, {} if body is None else body, **kw)

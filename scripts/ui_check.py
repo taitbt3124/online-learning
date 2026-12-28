@@ -87,6 +87,20 @@ def student(browser):
     expect(page.locator("#logout")).to_be_hidden()
 
 
+def late_page(browser):
+    """A page that answers late must not replace the page the user has opened meanwhile."""
+    page = session(browser, "late page")
+    login(page, "student@demo.local", demo)
+    go(page, "courses")
+    page.route("**/api/v1/enrollments/me", lambda route: (time.sleep(1.5), route.continue_()))
+    page.goto(f"{base}/#enrollments")
+    page.wait_for_timeout(200)
+    page.goto(f"{base}/#profile")
+    expect(page.locator("main h1")).to_have_text("Hồ sơ")
+    page.wait_for_timeout(2500)
+    expect(page.locator("main h1")).to_have_text("Hồ sơ")
+
+
 def instructor(browser):
     page = session(browser, "instructor")
     login(page, "instructor@demo.local", demo)
@@ -205,7 +219,7 @@ def admin(browser):
 failed = False
 with sync_playwright() as playwright:
     chromium = playwright.chromium.launch()
-    for flow in (student, instructor, essay_quiz, admin):
+    for flow in (student, late_page, instructor, essay_quiz, admin):
         try:
             flow(chromium)
             print("PASS", flow.__name__)

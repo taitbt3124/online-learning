@@ -43,6 +43,9 @@ bash scripts/logs-setup.sh                # data view và tìm kiếm lưu sẵn
 | Lệnh | Việc làm |
 |---|---|
 | `python3 scripts/smoke.py` | Kiểm tra nhanh sau khi triển khai |
+| `python3 scripts/test_all.py` | Chạy mọi test một lần, liệt kê PASS hoặc FAIL. Cần bật log tập trung. Thêm `--full` để diễn tập cả sự cố |
+| `python3 scripts/features.py` | Danh sách 40 tính năng theo từng service |
+| `python3 scripts/validation.py` | Gửi dữ liệu sai cho 51 quy tắc validate |
 | `python3 scripts/authz_cases.py` | Mọi ô "Không" trong bảng phân quyền |
 | `python3 scripts/load.py 60` | Tạo tải thật cho dashboard |
 | `python3 scripts/trace.py` | Tìm log của một request qua các service |
