@@ -19,7 +19,7 @@ class GradingTest {
     private static final Grading.Key TEXT = new Grading.Key(ESSAY, "ESSAY", -1, 0);
 
     @Test void scoresMultipleChoiceQuestions() {
-        assertEquals(100, Grading.grade(List.of(FIRST, SECOND), List.of(0, 0), Map.of()).autoPoints());
+        assertEquals(1001, Grading.grade(List.of(FIRST, SECOND), List.of(0, 0), Map.of()).autoPoints());
         assertEquals(200, Grading.grade(List.of(FIRST, SECOND), List.of(0, 1), Map.of()).autoPoints());
         assertFalse(Grading.grade(List.of(FIRST), List.of(0), Map.of()).pending());
     }
