@@ -23,4 +23,4 @@ Trên GitHub, vào Settings > Branches > Add rule cho `main`:
 | Build | Lỗi biên dịch, unit test, integration test hoặc Checkstyle |
 | Scripts and configuration | Shell, Python, JavaScript, Compose, Prometheus hoặc workflow sai |
 | Image | Không build được, hoặc Trivy thấy lỗi `CRITICAL` đã có bản vá |
-| End-to-end | Một trong bốn script API hoặc kịch bản DLQ thất bại |
+| End-to-end | Một trong bốn script API, danh sách tính năng, danh sách validate, kịch bản bù trừ hoặc DLQ thất bại |

@@ -35,6 +35,7 @@ Mã băm dưới đây là của nhánh `hoan-thien`. Tám commit đầu từng 
 | Việc | Kết quả |
 |---|---|
 | `./gradlew build integrationTest` | 162 test đạt (`docs/evidence/test-report.md`) |
+| `scripts/test_all.py` (mọi test trong một lần chạy, 28/12/2026) | 133 mục đạt |
 | `scripts/verify.sh` trên stack đang có dữ liệu cũ | Đạt, gồm 129 kiểm tra phân quyền |
 | `scripts/ui_check.py` (trình duyệt headless, ba vai trò; tạo quiz nhiều lựa chọn, làm bài, chấm tự luận) | Đạt |
 | `dlq_demo.sh`, `trace.py`, `chaos.sh`, `load.py` | Đạt |

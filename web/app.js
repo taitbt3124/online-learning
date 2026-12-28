@@ -56,7 +56,11 @@ function refreshSession() {
 }
 const errors = {400:'Dữ liệu nhập chưa hợp lệ.',401:'Vui lòng đăng nhập lại.',403:'Bạn không có quyền thực hiện.',404:'Không tìm thấy dữ liệu.',
   409:'Dữ liệu đang xung đột.',413:'Tệp vượt quá dung lượng cho phép.',429:'Thao tác quá nhanh, vui lòng thử lại sau.',503:'Dịch vụ tạm thời chưa sẵn sàng.'};
+const never = () => new Promise(() => {});
 async function api(path, body, method, headers = {}, retried = false) {
+  // A page reads its data before it draws. Once another page has opened, the late answer is dropped, so the old page never draws.
+  const version = renderVersion, reading = !method && (body === undefined || path === 'users/lookup');
+  const outdated = () => reading && version !== renderVersion;
   const token = path.startsWith('auth/') ? null : session.read()?.accessToken;
   const form = body instanceof FormData;
   let response;
@@ -66,10 +70,11 @@ async function api(path, body, method, headers = {}, retried = false) {
     body: body === undefined ? undefined : form ? body : JSON.stringify(body)
   }); } catch { throw Error('Mất kết nối. Vui lòng kiểm tra kết nối và thử lại.'); }
   if (response.status === 401 && token) {
-    if (!retried && await refreshSession()) return api(path, body, method, headers, true);
+    if (!retried && await refreshSession()) return outdated() ? never() : api(path, body, method, headers, true);
     if (!session.read()) go('login','Phiên đăng nhập đã hết hạn.');
   }
   const raw = await response.text();
+  if (outdated()) return never();
   let data = null;
   try { data = raw ? JSON.parse(raw) : null; } catch { /* Non-JSON response */ }
   if (!response.ok) {

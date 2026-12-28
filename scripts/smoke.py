@@ -7,7 +7,7 @@ Client().get("courses", expect=401)
 demo = setting("DEMO_USERS_PASSWORD")
 student = login("student@demo.local", demo) if demo else new_user(name="Smoke test")
 assert student.get("users/me")["role"] == "STUDENT"
-assert any(c["id"] == COURSE for c in student.get("courses?size=100")["items"])
+assert any(c["id"] == COURSE for c in student.pages("courses"))
 assert student.post("enrollments", {"courseId": COURSE})["status"] in ("ACTIVE", "COMPLETED")
 assert eventually(lambda: student.put(f"progress/lessons/{LESSON}/complete"))["percent"] == 100
 key = str(uuid.uuid4())
