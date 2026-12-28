@@ -70,4 +70,7 @@ class SubmissionController {
     SubmissionService.Result grade(@PathVariable UUID id, @RequestBody GradingService.Grade in) {
         return grading.grade(id, in, CurrentUser.get());
     }
+
+    @GetMapping("/test")
+    String test() { return "Course Service is working 123145"; }
 }
